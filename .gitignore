@@ -1,0 +1,14 @@
+# Never commit weights, credentials, or local node inventories
+*.safetensors
+*.gguf
+*.bin
+*.pt
+*.pth
+nodes.conf
+*.key
+*.pem
+*secret*
+.env
+__pycache__/
+*.pyc
+.DS_Store
