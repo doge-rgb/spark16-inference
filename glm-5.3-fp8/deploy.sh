@@ -6,8 +6,8 @@
 #
 # Optional environment variables:
 #   NODES_CONF          Path to node inventory file (defaults to node01..node15 SSH aliases)
-#   MODEL_ROOT          Cluster model parent directory on nodes (default: /srv/models)
-#   CACHE_ROOT          Persistent JIT/compile cache directory on nodes (default: /srv/cache/glm53)
+#   MODEL_ROOT          Cluster model parent directory on nodes (default: /models)
+#   CACHE_ROOT          Persistent JIT/compile cache directory on nodes (default: /cache/glm53)
 #   CLUSTER_API_KEY     Optional Bearer API key for the OpenAI server on rank 0
 #   SPEC_MODE           dflash (default, 8-token block diffusion) | nextn (native MTP-3) | none
 #   CONTEXT_LEN         131072 (default 128K for tp8)
@@ -28,8 +28,8 @@ SERVED_NAME="${SERVED_NAME:-GLM-5.3-DERISKED-RED-FP8}"
 DFLASH_NAME="${DFLASH_NAME:-GLM-5.3-DFlash2}"
 DFLASH_REV="425aa615ce320caac34400208b30808c8f14f76c"
 
-MODEL_ROOT="${MODEL_ROOT:-/srv/models}"
-CACHE_ROOT="${CACHE_ROOT:-/srv/cache/glm53}"
+MODEL_ROOT="${MODEL_ROOT:-/models}"
+CACHE_ROOT="${CACHE_ROOT:-/cache/glm53}"
 NODES_CONF="${NODES_CONF:-}"
 CLUSTER_API_KEY="${CLUSTER_API_KEY:-}"
 

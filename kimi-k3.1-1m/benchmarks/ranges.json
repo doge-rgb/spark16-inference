@@ -1,0 +1,55 @@
+{
+  "workload": "single-stream synthetic telemetry / interval merge",
+  "seed": 31,
+  "records": 3280,
+  "marker_percent": 31,
+  "rendered_input": 65792,
+  "api_input": 65789,
+  "max_output": 768,
+  "runs": [
+    {
+      "profile": "B",
+      "chunk": 1024,
+      "output": 350,
+      "retrieval": true,
+      "python_structure": true,
+      "verify_rounds": 77,
+      "cached": 0,
+      "ttft_ms": 183482.33,
+      "duration_s": 193.7498,
+      "visible_decode_tps": 33.9907,
+      "end_to_end_tps": 1.8065,
+      "gpu_request": {
+        "valid": 37,
+        "total": 37,
+        "sm_pct": 32.5576,
+        "tensor_pct": 5.283
+      },
+      "gpu_decode": {
+        "status": "not measured"
+      }
+    },
+    {
+      "profile": "A",
+      "chunk": 256,
+      "output": 342,
+      "retrieval": true,
+      "python_structure": true,
+      "verify_rounds": 79,
+      "cached": 0,
+      "ttft_ms": 246882.58,
+      "duration_s": 258.1952,
+      "visible_decode_tps": 30.1433,
+      "end_to_end_tps": 1.3246,
+      "gpu_request": {
+        "valid": 49,
+        "total": 49,
+        "sm_pct": 41.1168,
+        "tensor_pct": 4.846
+      },
+      "gpu_decode": {
+        "status": "not measured"
+      }
+    }
+  ]
+}

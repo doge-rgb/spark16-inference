@@ -19,23 +19,22 @@ DRAFT_REV = "425aa615ce320caac34400208b30808c8f14f76c"
 NUM_LAYERS = 78
 TOTAL_WEIGHT_GIB = 703.723
 
+# Documentation-only placement. Supply the actual site inventory separately.
 DEFAULT_INVENTORY: List[Tuple[int, str, str, int, str]] = [
-    (1, "node01", "A", 0, "Q4-1"),
-    (2, "node02", "A", 0, "Q4-2"),
-    (3, "node03", "A", 1, "Q3-1"),
-    (4, "node04", "A", 1, "Q3-2"),
-    (5, "node05", "A", 1, "Q2-1"),
-    (6, "node06", "A", 0, "Q2-2"),
-    (7, "node07", "A", 1, "Q1-1"),
-    (8, "node08", "A", 0, "Q1-2"),
-    (9, "node09", "B", 1, "Q4-2"),
-    (10, "node10", "B", 0, "Q4-1"),
-    (11, "node11", "B", 0, "Q3-1"),
-    (12, "node12", "B", 1, "Q3-2"),
-    (13, "node13", "B", 0, "Q2-1"),
-    (14, "node14", "B", 0, "Q2-2"),
-    (15, "node15", "B", 1, "Q1-1"),
+    (n, f"node{n:02}", "A" if n <= 8 else "B", 0, f"Q{1+(n-1)%8//2}-{1+(n-1)%2}")
+    for n in range(1, 16)
 ]
+
+
+def example_address(island: str, rail: int, nid: int) -> str:
+    from ipaddress import IPv4Network
+    docs = {"A0": "192.0.2.0/25", "A1": "192.0.2.128/25",
+            "B0": "198.51.100.0/25", "B1": "198.51.100.128/25"}
+    key = f"{island}{rail}"
+    net = IPv4Network(os.getenv(f"GLM_{key}_CIDR", docs[key]))
+    if not 0 < 10 + nid < net.num_addresses - 1:
+        raise ValueError("insufficient rail subnet size")
+    return str(net[10 + nid])
 
 
 def load_inventory(conf_path: str = "") -> Dict[int, dict]:
@@ -76,7 +75,7 @@ def build_plan(mode: str = "tp8", context_len: int = 0, spec_mode: str = "dflash
         ctx = context_len or (131072 if spec_mode != "none" else 196608)
         per_gpu_gib = round(TOTAL_WEIGHT_GIB / 8.0 + (1.63 if spec_mode == "nextn" else 1.35 if spec_mode == "dflash" else 0.0), 2)
         # Balanced 200GbE read-only NFS mapping (nodes 6, 7, 8 hold local NVMe copies; nodes 1..5 mount over 200GbE)
-        nfs_server_for = {1: "10.20.11.18", 2: "10.20.11.18", 3: "10.20.11.17", 4: "10.20.11.17", 5: "10.20.11.16"}
+        nfs_server_for = {n: example_address("A", 0, source) for n, source in enumerate((8, 8, 7, 7, 6), 1)}
         stages = []
         for r, nid in enumerate(range(1, 9)):
             info = inv[nid]
@@ -92,8 +91,8 @@ def build_plan(mode: str = "tp8", context_len: int = 0, spec_mode: str = "dflash
                 "sw_port": info["sw_port"],
                 "sw_if_a": ifa,
                 "sw_if_b": ifb,
-                "sw_ip_a": f"10.20.11.{10 + nid}",
-                "sw_ip_b": f"10.20.12.{10 + nid}",
+                "sw_ip_a": example_address(info["island"], 0, nid),
+                "sw_ip_b": example_address(info["island"], 1, nid),
                 # Bind NCCL strictly to the Switch-A port's 2 RoCEv2 HCAs so bridge nodes never route collectives onto cross-island cables
                 "nccl_hcas": f"{ha},{hb}",
                 "num_layers": NUM_LAYERS,
@@ -126,8 +125,6 @@ def build_plan(mode: str = "tp8", context_len: int = 0, spec_mode: str = "dflash
         info = inv[nid]
         isl = info["island"]
         ifa, ifb, ha, hb = port_ifaces(info["sw_port"])
-        sub_a = "10.20.11" if isl == "A" else "10.20.21"
-        sub_b = "10.20.12" if isl == "A" else "10.20.22"
         c = counts[r]
         stages.append({
             "rank": r,
@@ -140,8 +137,8 @@ def build_plan(mode: str = "tp8", context_len: int = 0, spec_mode: str = "dflash
             "sw_port": info["sw_port"],
             "sw_if_a": ifa,
             "sw_if_b": ifb,
-            "sw_ip_a": f"{sub_a}.{10 + nid}",
-            "sw_ip_b": f"{sub_b}.{10 + nid}",
+            "sw_ip_a": example_address(info["island"], 0, nid),
+            "sw_ip_b": example_address(info["island"], 1, nid),
             "nccl_hcas": f"{ha},{hb}",
             "start_layer": pos,
             "end_layer": pos + c,

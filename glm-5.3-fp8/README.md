@@ -1,5 +1,7 @@
 # `GLM-5.3-DERISKED-RED-FP8` on 8× NVIDIA GB10 (`SM121`) — Single-Switch `TP=8` + `DFlash2`
 
+Use [site-supplied rail ranges](../docs/fabric-and-switch-setup.md) and a private inventory. The planner defaults are documentation examples. Set `MODEL_ROOT` and `CACHE_ROOT` to the prepared absolute paths before launching.
+
 This directory contains the production deployment recipe, topology planner, Blackwell `SM121` hardware TMA autotuned MoE kernel configs, and benchmark report for serving **`Blackfrost-Research/GLM-5.3-DERISKED-RED-FP8`** (pinned revision `1f452641878417d5fe261871c68a55e01883f545`, `703.72 GiB` dynamic blockwise `[128, 128]` FP8) over a single non-blocking 200G RoCEv2 switch (`MikroTik CRS804-4DDQ`).
 
 ---
@@ -20,7 +22,7 @@ flowchart TB
         N8["node08 (TP7 · Local NVMe + NFS)<br/>L0..77 (1/8) + DFlash2"]
     end
 
-    N1 <-->|"Dual-Rail 200G RoCEv2<br/>10.20.11.0/24 + 10.20.12.0/24<br/>AllReduce Bus BW: 22.37 GB/s"| N2 & N3 & N4 & N5 & N6 & N7 & N8
+    N1 <-->|"Dual-Rail 200G RoCEv2<br/>Rail A0 + Rail A1<br/>AllReduce Bus BW: 22.37 GB/s"| N2 & N3 & N4 & N5 & N6 & N7 & N8
 ```
 
 ### Why Single-Switch `TP=8, PP=1` + `DFlash2`?
@@ -36,21 +38,21 @@ flowchart TB
 ## 2. Quick Start
 
 ### Step 1: Download & Verify Immutable Checkpoints
-Download onto your storage/seed nodes (`MODEL_ROOT=/srv/models`):
+Download onto your storage/seed nodes (`MODEL_ROOT=/models`):
 
 ```bash
 # Target checkpoint (153 safetensor shards, 703.72 GiB)
 hf download Blackfrost-Research/GLM-5.3-DERISKED-RED-FP8 \
   --revision 1f452641878417d5fe261871c68a55e01883f545 \
-  --local-dir /srv/models/GLM-5.3-DERISKED-RED-FP8
+  --local-dir /models/GLM-5.3-DERISKED-RED-FP8
 
 # Lossless 8-token block-diffusion draft checkpoint (4.92 GB)
 hf download incoai/GLM-5.3-DFlash2 \
   --revision 425aa615ce320caac34400208b30808c8f14f76c \
-  --local-dir /srv/models/GLM-5.3-DFlash2
+  --local-dir /models/GLM-5.3-DFlash2
 ```
 
-*(Nodes without local NVMe space can mount `/srv/models/GLM-5.3-DERISKED-RED-FP8-nfs` read-only over Switch A 200GbE NFS with `-o ro,vers=3,nconnect=16,rsize=1048576` and 64 `nfsd` threads on the NVMe servers.)*
+*(Nodes without local NVMe space can mount `/models/GLM-5.3-DERISKED-RED-FP8-nfs` read-only over Switch A 200GbE NFS with `-o ro,vers=3,nconnect=16,rsize=1048576` and 64 `nfsd` threads on the NVMe servers.)*
 
 ### Step 2: Configure Node Inventory & Verify 200G RoCEv2 Fabric
 ```bash

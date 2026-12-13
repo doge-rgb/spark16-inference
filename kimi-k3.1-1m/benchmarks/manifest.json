@@ -1,0 +1,39 @@
+{
+  "target": {
+    "id": "Blackfrost-Research/Kimi-K3.1-Pro-DERISKED-v2",
+    "commit": "85018f0b8b8724ae033e283a58e4562b7b6e2584"
+  },
+  "draft": {
+    "id": "Inferact/Kimi-K3.1-Pro-DSpark",
+    "commit": "50f5a10c9385fb9a225c534dda8f7a1f5ae87110"
+  },
+  "container": "lmsysorg/sglang@sha256:56e4024e21c35266192fd4c3313f39960156fcee1bee6aa8aab293e65131d838",
+  "sglang_commit": "a8ac86595c72cdd2f340a986020bdad69a06b65e",
+  "platform": "16 x NVIDIA GB10, SM121, two switch groups of eight and seven direct pairs",
+  "serving": {
+    "tp": 16,
+    "ep": 2,
+    "pp": 1,
+    "graph_batch": 1,
+    "active_request_limit": 2,
+    "model_context": 1048576,
+    "pool_positions": 1048704,
+    "dsa_cache": "FP8 layer ownership, 3 of 24 per rank plus a scratch slot",
+    "expert_path": "MXFP4 Marlin",
+    "speculative": "DSpark, 7 draft positions, 8-position target verification, greedy acceptance",
+    "transport": "RoCE, switch-local projections, 7 cross-group stripes, custom small-message collectives",
+    "prefix_reuse": false
+  },
+  "measurement": {
+    "transport": "streaming chat over a local network",
+    "simultaneous_clients": 1,
+    "temperature": 0,
+    "thinking": "none",
+    "ttft": "request start to first nonempty text, including upload, tokenization, queuing and prefill",
+    "decode": "(completion_tokens - 1) / (SSE DONE - first nonempty text)",
+    "e2e": "completion_tokens / (SSE DONE - request start)",
+    "activity": "mean of 16 per-GPU counters on complete 5-second UTC ticks, skip the first 11 s of each phase",
+    "gpu_coverage_floor": 0.90,
+    "sample_max_age_s": 6
+  }
+}
