@@ -4,7 +4,7 @@ The target spans all 16 GPUs in one pipeline stage. Expert parallelism splits th
 
 [Physical layout and memory](docs/layout.md) · [Workloads, timings and GPU activity](BENCHMARK.md) · [Pinned artifacts](benchmarks/manifest.json)
 
-**Validation status** · A 65,792-position coding workload produced 33.99 visible tokens/s on profile B. The first near-capacity run was interrupted during prefill. Sustained 1M output speed and both GPU-activity targets remain unverified. See the [measurement boundaries](BENCHMARK.md).
+**Last completed single stream** · 32.70 visible tokens/s with 65,792 rendered input tokens and 350 generated tokens. TTFT was 149.74 s. Request-wide SM activity was 40.43% and Tensor Core activity was 7.07% on 28 of 30 valid sample opportunities. The 1,045,504-token input was stopped during prefill. **Near-capacity decode speed is unmeasured.** The three targets remain unmet. See the [results and measurement boundaries](BENCHMARK.md).
 
 ## Scope
 
@@ -20,6 +20,7 @@ Use trusted, immutable snapshots of both checkpoints in the [manifest](benchmark
 | `K3_SWITCH_HCAS` | Comma-separated devices for the local switch without a leading equals sign |
 | `NCCL_IB_HCA` | Rank-specific collective interfaces including any TP crossing |
 | `GLOO_SOCKET_IFNAME` | Bootstrap interface reachable by all ranks |
+| `K3_HEAD_LAYOUT` | `separate` by default. Use `joined` on every rank for the [grouped attention experiment](benchmarks/components.md) |
 | `GID_INDEX` | RoCEv2 GID index for the prepared fabric. Defaults to 3 |
 | `LISTEN_ADDRESS` and `SERVE_PORT` | The API defaults to loopback on port 8000 |
 
@@ -29,7 +30,7 @@ Check placement locally with Python 3.10 or newer. Invoke the launch command on 
 
 ```bash
 ./deploy.sh plan
-python3 -B -m unittest -q test_recipe test_measure
+python3 -B -m unittest -q test_recipe test_measure test_results
 ./deploy.sh args
 ./start.sh
 ./deploy.sh status
@@ -38,6 +39,8 @@ python3 -B -m unittest -q test_recipe test_measure
 Drain active requests, then run `./stop.sh` once per rank. It targets the named, labeled inference container. Keep this unauthenticated listener within a trusted environment.
 
 See [SM121 compatibility](compat.py), [projection sharding](tp_runtime.py) and [cache ownership](owner_cache.py) for the runtime adaptations.
+
+To select the attention layout tested in C, use `K3_HEAD_LAYOUT=joined PREFILL_CHUNK=1024 ./start.sh` consistently on all ranks. The portable default keeps independent selections. The joined option requires replicated index queries and consistent physical page locations on all eight ranks of each switch group. Compare the [component checks](benchmarks/components.md) before changing the layout.
 
 ## Time one stream
 

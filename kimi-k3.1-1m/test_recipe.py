@@ -32,6 +32,17 @@ class Placement(unittest.TestCase):
         for i in (-1,24):
             with self.assertRaises(ValueError):owner(i)
 
+    def test_page_partition(self):
+        from experiments.paged_selection import stripe_length
+        for n in (*range(1025),2048,2049,65536,1045504,1048576):
+            sizes=[stripe_length(n,i) for i in range(8)]
+            self.assertEqual(n,sum(sizes))
+            self.assertLessEqual(max(sizes)-min(sizes),64)
+            if n:
+                self.assertEqual(stripe_length(n,(n-1)//64%8)-stripe_length(n-1,(n-1)//64%8),1)
+        for length,slot in [(-1,0),(1,-1),(5,8)]:
+            with self.assertRaises(ValueError):stripe_length(length,slot)
+
     def test_parameters(self):
         root=Path(__file__).resolve().parent
         env=dict(os.environ,RENDEZVOUS='example.invalid:1234',K3_SWITCH_HCAS='switch',
@@ -43,6 +54,10 @@ class Placement(unittest.TestCase):
                         ('tp-size',16),('pp-size',1),('ep-size',2),('speculative-num-draft-tokens',8)]:
                 self.assertEqual(result[result.index('--'+k)+1],str(v))
             self.assertIn('--disable-radix-cache',result)
+        for mode,ok in [('separate',True),('joined',True),('unknown',False)]:
+            code=subprocess.run(['bash',str(root/'deploy.sh'),'args'],capture_output=True,
+                env=dict(env,RANK_ID='0',K3_HEAD_LAYOUT=mode)).returncode
+            self.assertEqual(code==0,ok)
         for i in ('','01','-1','16','1a'):
             code=subprocess.run(['bash',str(root/'deploy.sh'),'args'],env=dict(env,RANK_ID=i),
                                 capture_output=True).returncode

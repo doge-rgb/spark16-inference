@@ -22,6 +22,8 @@ esac
 : "${K3_SWITCH_HCAS:?Supply the local-switch HCA names separated by commas}"
 : "${NCCL_IB_HCA:?Select the interfaces for the TP ring}"
 : "${GLOO_SOCKET_IFNAME:?Select the bootstrap interface}"
+mode=${K3_HEAD_LAYOUT:-separate}
+case "$mode" in separate|joined) ;; *) echo 'Invalid K3_HEAD_LAYOUT' >&2; exit 2 ;; esac
 chunk=${PREFILL_CHUNK:-1024}
 case "$chunk" in 256|512|1024|2048|4096) ;; *) exit 2 ;; esac
 args=( -m sglang.launch_server --model-path /weights --trust-remote-code
@@ -47,7 +49,7 @@ if [[ "$1" = args ]]; then printf '%s\n' "${args[@]}"; exit 0; fi
 exec docker run --rm --detach --pull=never --name "$name" --label "$label=$RANK_ID" \
     --network host --gpus all --device=/dev/infiniband --ulimit memlock=-1:-1 --shm-size=1g \
     -v "$root:/recipe:ro" -v "$TARGET_DIR:/weights:ro" -v "$DRAFT_DIR:/draft:ro" \
-    -e K3_TP16_RUN=1 -e PYTHONPATH=/recipe -e K3_SWITCH_HCAS -e NCCL_IB_HCA \
+    -e K3_TP16_RUN=1 -e "K3_HEAD_LAYOUT=$mode" -e PYTHONPATH=/recipe -e K3_SWITCH_HCAS -e NCCL_IB_HCA \
     -e GLOO_SOCKET_IFNAME -e "NCCL_SOCKET_IFNAME==$GLOO_SOCKET_IFNAME" -e "TP_SOCKET_IFNAME=$GLOO_SOCKET_IFNAME" \
     -e NCCL_IB_SUBNET_AWARE_ROUTING=1 -e NCCL_IB_SUBNET_PREFIX_LEN=24 -e NCCL_IB_MERGE_NICS=0 \
     -e NCCL_ALGO=Ring -e NCCL_IB_GID_INDEX="${GID_INDEX:-3}" -e NCCL_IB_ROCE_VERSION_NUM=2 -e NCCL_NET=IB \

@@ -1,0 +1,56 @@
+{
+  "workload": "single-stream synthetic archive lookup with Python generation",
+  "seed": 31,
+  "marker_percent": 31,
+  "records": 52260,
+  "rendered_input": 1045504,
+  "output_budget": 3072,
+  "model_context": 1048576,
+  "boundary": "Last scheduler report before interruption. No visible output.",
+  "runs": [
+    {
+      "profile": "C",
+      "chunk": 1024,
+      "status": "interrupted",
+      "reason": "early stop during prefill",
+      "scheduled": 466944,
+      "pending": 578560,
+      "ttft_ms": null,
+      "visible_decode_tps": null,
+      "gpu_prefill": {
+        "status": "partial",
+        "valid": 208,
+        "total": 213,
+        "sm_pct": 38.1324,
+        "tensor_pct": 6.8282,
+        "simultaneous_ticks": 0
+      },
+      "gpu_decode": {
+        "status": "not measured"
+      },
+      "output_validation": "not measured"
+    },
+    {
+      "profile": "B",
+      "chunk": 1024,
+      "status": "interrupted",
+      "reason": "worker interruption during prefill",
+      "scheduled": 577536,
+      "pending": 467968,
+      "ttft_ms": null,
+      "visible_decode_tps": null,
+      "gpu_prefill": {
+        "status": "partial",
+        "valid": 318,
+        "total": 332,
+        "sm_pct": 33.41,
+        "tensor_pct": 5.83,
+        "simultaneous_ticks": 0
+      },
+      "gpu_decode": {
+        "status": "not measured"
+      },
+      "output_validation": "not measured"
+    }
+  ]
+}

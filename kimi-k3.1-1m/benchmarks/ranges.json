@@ -8,6 +8,29 @@
   "max_output": 768,
   "runs": [
     {
+      "profile": "C",
+      "chunk": 1024,
+      "output": 350,
+      "retrieval": true,
+      "python_structure": true,
+      "verify_rounds": 81,
+      "cached": 0,
+      "ttft_ms": 149735.05,
+      "duration_s": 160.4086,
+      "visible_decode_tps": 32.6977,
+      "end_to_end_tps": 2.1819,
+      "gpu_request": {
+        "status": "partial",
+        "valid": 28,
+        "total": 30,
+        "sm_pct": 40.4253,
+        "tensor_pct": 7.066
+      },
+      "gpu_decode": {
+        "status": "not measured"
+      }
+    },
+    {
       "profile": "B",
       "chunk": 1024,
       "output": 350,

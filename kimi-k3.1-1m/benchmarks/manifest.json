@@ -33,7 +33,24 @@
     "decode": "(completion_tokens - 1) / (SSE DONE - first nonempty text)",
     "e2e": "completion_tokens / (SSE DONE - request start)",
     "activity": "mean of 16 per-GPU counters on complete 5-second UTC ticks, skip the first 11 s of each phase",
-    "gpu_coverage_floor": 0.90,
+    "gpu_coverage_floor": 0.9,
     "sample_max_age_s": 6
+  },
+  "profiles": {
+    "C": {
+      "chunk": 1024,
+      "attention_heads": "48 joined per switch",
+      "indexing": "16-way row split on long prefill chunks"
+    },
+    "B": {
+      "chunk": 1024,
+      "attention_heads": "8 independent shards of 6 per switch",
+      "indexing": "16-way row split on long prefill chunks"
+    },
+    "A": {
+      "chunk": 256,
+      "attention_heads": "8 independent shards of 6 per switch",
+      "indexing": "replicated"
+    }
   }
 }

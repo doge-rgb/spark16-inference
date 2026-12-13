@@ -143,4 +143,10 @@ def register():
     ]:hook('sglang.srt.'+path,patch)
     for name in ('triton_sparse_mla','triton_sparse_mla_decode'):
         hook('sglang.kernels.ops.attention.dsa.'+name,compat._patch_triton_sparse_mla_smem)
+    layout=os.environ.get('K3_HEAD_LAYOUT','separate')
+    if layout=='joined':
+        from joined_heads import exchange
+        owner_cache.exchange=exchange
+    elif layout!='separate':
+        raise ValueError('Unknown attention head layout')
     owner_cache.install(hook,current_group)
