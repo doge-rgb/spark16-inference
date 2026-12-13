@@ -22,6 +22,27 @@ class Placement(unittest.TestCase):
             self.assertEqual(r.experts,(0,447) if r.rank<8 else (448,895))
         self.assertEqual([r.rank for r in ranks if r.switch!=ranks[(r.rank+1)%16].switch],[6,14])
 
+    def test_wiring(self):
+        import xml.etree.ElementTree as ET
+        from draw_wiring import OUTPUT, render
+        data = OUTPUT.read_text(encoding="utf-8")
+        self.assertEqual(data, render())
+        svg = ET.fromstring(data)
+        pairs = {g.attrib["id"]: g for g in svg.iter() if g.get("id", "").startswith("pair-")}
+        self.assertEqual(len(pairs), 8)
+        for left, right in zip(*GROUPS):
+            group = pairs[f"pair-{left}-{right}"]
+            labels = [t.text for t in group.findall("{*}text")]
+            self.assertEqual(labels[:-1], ["200G", "200G", f"R{left}", f"R{right}"])
+            expected = "200 GbE · TP ring" if (left, right) in ((15, 14), (6, 7)) else "200 GbE"
+            self.assertEqual(labels[-1], "No cable" if (left, right) == (2, 9) else expected)
+            self.assertEqual(len(group.findall("{*}circle")), 4)
+        self.assertTrue(all(e.tag.split("}")[-1] in
+                            {"svg", "g", "title", "desc", "rect", "text", "circle", "path"}
+                            for e in svg.iter()))
+        self.assertFalse(any("href" in key or key.startswith("on") or "url(" in value
+                             for e in svg.iter() for key, value in e.attrib.items()))
+
     def test_storage(self):
         self.assertEqual((LOCAL_BYTES,DENSE_BYTES),(5792,18912))
         ranks=layout()

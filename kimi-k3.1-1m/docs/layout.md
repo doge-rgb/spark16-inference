@@ -2,24 +2,25 @@
 
 Each switch has four cages in 2 × 200 GbE breakout mode. All eight branches on each switch lead to different systems. The second high-speed port on each system connects directly to its partner where present. The two switches have no spare breakout branch for a trunk. The rank numbers below are logical identifiers.
 
-```mermaid
-flowchart LR
-    A["Switch A<br/>4 × (2 × 200 GbE)"]
-    B["Switch B<br/>4 × (2 × 200 GbE)"]
-    A --- R0["R0"] === R10["R10"] --- B
-    A --- R5["R5"] === R11["R11"] --- B
-    A --- R3["R3"] === R8["R8"] --- B
-    A --- R4["R4"] === R13["R13"] --- B
-    A --- R15["R15"] === R14["R14"] --- B
-    A --- R1["R1"] === R12["R12"] --- B
-    A --- R6["R6"] === R7["R7"] --- B
-    A --- R2["R2 · spare port"]
-    R9["R9 · spare port"] --- B
-    classDef open fill:#fdf0dc,stroke:#b5640c,color:#65330b
-    class R2,R9 open
-```
+![Seven direct pairs across two switch groups. R2 and R9 each have an open port.](wiring.svg)
 
-Thick links are 200 GbE point-to-point connections. The TP ring follows ascending ranks, then returns to R0. It crosses switches at R6 ↔ R7 and R14 ↔ R15. A separate reduction path can split a large tensor into seven pieces, reduce corresponding parts over the active pairs and gather the result within each switch. Both systems with a free port still participate in all local collectives and all model layers.
+[Full-size vector drawing](wiring.svg) · [Rank planner](../topology.py) · [Diagram generator](../draw_wiring.py)
+
+The drawing uses logical ranks R0–R15. Each row is one cache slot, in order from 0 to 7. Q1–Q4 and branches a/b show an example breakout order. Match the ranks and their peers when assigning physical ports. The diagram omits management links.
+
+| Cable | Count | Connection |
+|---|---:|---|
+| 400 GbE to dual 200 GbE breakout | 8 | Four per switch, one branch per system |
+| 200 GbE direct link | 7 | One per solid horizontal pair, including both purple pairs |
+| Optional eighth direct link | 0 installed | R2 and R9 have a free port each. Adding a cable also requires revisiting the seven-pair reduction plan. |
+
+Regenerate the SVG with `python3 -B draw_wiring.py` from the model directory. It reads only the rank planner. The layout test checks the diagram against every assignment.
+
+## Why two links are highlighted
+
+One tensor-parallel ring visits all 16 ranks. Starting at R0 and following ascending ranks, it leaves group A at **R6 → R7**, visits R7 through R14 in group B, then returns to A at **R14 → R15**. R15 closes the loop through switch A to R0. All other neighbors use their local switch. This traversal illustrates the ring order. The physical links are full duplex.
+
+Both purple links have the same 200 GbE line rate as the other five direct links. Purple marks the two crossings of this one ring. A separate reduction path can split a large tensor into seven pieces, reduce corresponding parts over the active pairs and gather the result within each switch. Both systems with a free port still participate in all local collectives and all model layers.
 
 | Cache slot | Switch A rank | Switch B rank | Direct link | Owned attention ordinals in each group |
 |---:|---:|---:|---|---|

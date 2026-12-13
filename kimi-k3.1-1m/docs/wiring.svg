@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="888" viewBox="0 0 1200 888" role="img" aria-labelledby="title description">
+<title id="title">Kimi K3.1 Pro on 16 GB10 systems</title>
+<desc id="description">Two switches with eight 200 GbE branches each. Seven paired hosts have a second cable. R2 and R9 have one open port each. Two direct links carry the TP ring. The two switches have no trunk.</desc>
+<g font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+<rect x="0" y="0" width="1200" height="888" rx="0" fill="#F7FAFD" stroke="none" stroke-width="2"/>
+<text x="36" y="45" font-size="18" fill="#21619E" font-weight="700" text-anchor="start">KIMI K3.1 PRO    /    TP16    •    EP2    •    PP1</text>
+<text x="34" y="92" font-size="38" fill="#102843" font-weight="700" text-anchor="start">16 GB10 systems on two switches</text>
+<text x="1166" y="48" font-size="21" fill="#21619E" font-weight="700" text-anchor="end">16 switch branches</text>
+<text x="1166" y="83" font-size="21" fill="#047768" font-weight="700" text-anchor="end">7 direct links</text>
+<rect x="32" y="122" width="224" height="626" rx="16" fill="#102843" stroke="none" stroke-width="2"/>
+<text x="144" y="161" font-size="26" fill="white" font-weight="700" text-anchor="middle">Switch A</text>
+<text x="144" y="189" font-size="18" fill="#D3E6FF" font-weight="400" text-anchor="middle">4 × (2 × 200 GbE)</text>
+<rect x="46" y="216" width="196" height="122" rx="10" fill="#234364" stroke="none" stroke-width="2"/>
+<text x="94" y="285" font-size="26" fill="white" font-weight="700" text-anchor="middle">Q1</text>
+<text x="191" y="251" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">a</text>
+<text x="191" y="317" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">b</text>
+<rect x="46" y="348" width="196" height="122" rx="10" fill="#234364" stroke="none" stroke-width="2"/>
+<text x="94" y="417" font-size="26" fill="white" font-weight="700" text-anchor="middle">Q2</text>
+<text x="191" y="383" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">a</text>
+<text x="191" y="449" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">b</text>
+<rect x="46" y="480" width="196" height="122" rx="10" fill="#234364" stroke="none" stroke-width="2"/>
+<text x="94" y="549" font-size="26" fill="white" font-weight="700" text-anchor="middle">Q3</text>
+<text x="191" y="515" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">a</text>
+<text x="191" y="581" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">b</text>
+<rect x="46" y="612" width="196" height="122" rx="10" fill="#234364" stroke="none" stroke-width="2"/>
+<text x="94" y="681" font-size="26" fill="white" font-weight="700" text-anchor="middle">Q4</text>
+<text x="191" y="647" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">a</text>
+<text x="191" y="713" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">b</text>
+<rect x="944" y="122" width="224" height="626" rx="16" fill="#102843" stroke="none" stroke-width="2"/>
+<text x="1056" y="161" font-size="26" fill="white" font-weight="700" text-anchor="middle">Switch B</text>
+<text x="1056" y="189" font-size="18" fill="#D3E6FF" font-weight="400" text-anchor="middle">4 × (2 × 200 GbE)</text>
+<rect x="958" y="216" width="196" height="122" rx="10" fill="#234364" stroke="none" stroke-width="2"/>
+<text x="1106" y="285" font-size="26" fill="white" font-weight="700" text-anchor="middle">Q1</text>
+<text x="1009" y="251" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">a</text>
+<text x="1009" y="317" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">b</text>
+<rect x="958" y="348" width="196" height="122" rx="10" fill="#234364" stroke="none" stroke-width="2"/>
+<text x="1106" y="417" font-size="26" fill="white" font-weight="700" text-anchor="middle">Q2</text>
+<text x="1009" y="383" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">a</text>
+<text x="1009" y="449" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">b</text>
+<rect x="958" y="480" width="196" height="122" rx="10" fill="#234364" stroke="none" stroke-width="2"/>
+<text x="1106" y="549" font-size="26" fill="white" font-weight="700" text-anchor="middle">Q3</text>
+<text x="1009" y="515" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">a</text>
+<text x="1009" y="581" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">b</text>
+<rect x="958" y="612" width="196" height="122" rx="10" fill="#234364" stroke="none" stroke-width="2"/>
+<text x="1106" y="681" font-size="26" fill="white" font-weight="700" text-anchor="middle">Q4</text>
+<text x="1009" y="647" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">a</text>
+<text x="1009" y="713" font-size="22" fill="#C3E2FF" font-weight="700" text-anchor="middle">b</text>
+<text x="374" y="174" font-size="18" fill="#445D76" font-weight="700" text-anchor="middle">GROUP A</text>
+<text x="600" y="174" font-size="18" fill="#445D76" font-weight="700" text-anchor="middle">HOST TO HOST</text>
+<text x="826" y="174" font-size="18" fill="#445D76" font-weight="700" text-anchor="middle">GROUP B</text>
+<g id="pair-0-10">
+<path d="M256 244H316" stroke="#21619E" stroke-width="4"/>
+<path d="M884 244H944" stroke="#21619E" stroke-width="4"/>
+<text x="286" y="235" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<text x="914" y="235" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<path d="M432 244H768" stroke="#047768" stroke-width="5"/>
+<rect x="316" y="220" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="374" y="253" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R0</text>
+<circle cx="316" cy="244" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="432" cy="244" r="6" stroke="#047768" stroke-width="3" fill="#047768"/>
+<rect x="768" y="220" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="826" y="253" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R10</text>
+<circle cx="884" cy="244" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="768" cy="244" r="6" stroke="#047768" stroke-width="3" fill="#047768"/>
+<rect x="532" y="226" width="136" height="36" rx="0" fill="#F7FAFD" stroke="none" stroke-width="2"/>
+<text x="600" y="251" font-size="21" fill="#047768" font-weight="700" text-anchor="middle">200 GbE</text>
+</g>
+<g id="pair-5-11">
+<path d="M256 310H316" stroke="#21619E" stroke-width="4"/>
+<path d="M884 310H944" stroke="#21619E" stroke-width="4"/>
+<text x="286" y="301" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<text x="914" y="301" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<path d="M432 310H768" stroke="#047768" stroke-width="5"/>
+<rect x="316" y="286" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="374" y="319" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R5</text>
+<circle cx="316" cy="310" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="432" cy="310" r="6" stroke="#047768" stroke-width="3" fill="#047768"/>
+<rect x="768" y="286" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="826" y="319" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R11</text>
+<circle cx="884" cy="310" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="768" cy="310" r="6" stroke="#047768" stroke-width="3" fill="#047768"/>
+<rect x="532" y="292" width="136" height="36" rx="0" fill="#F7FAFD" stroke="none" stroke-width="2"/>
+<text x="600" y="317" font-size="21" fill="#047768" font-weight="700" text-anchor="middle">200 GbE</text>
+</g>
+<g id="pair-3-8">
+<path d="M256 376H316" stroke="#21619E" stroke-width="4"/>
+<path d="M884 376H944" stroke="#21619E" stroke-width="4"/>
+<text x="286" y="367" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<text x="914" y="367" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<path d="M432 376H768" stroke="#047768" stroke-width="5"/>
+<rect x="316" y="352" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="374" y="385" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R3</text>
+<circle cx="316" cy="376" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="432" cy="376" r="6" stroke="#047768" stroke-width="3" fill="#047768"/>
+<rect x="768" y="352" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="826" y="385" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R8</text>
+<circle cx="884" cy="376" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="768" cy="376" r="6" stroke="#047768" stroke-width="3" fill="#047768"/>
+<rect x="532" y="358" width="136" height="36" rx="0" fill="#F7FAFD" stroke="none" stroke-width="2"/>
+<text x="600" y="383" font-size="21" fill="#047768" font-weight="700" text-anchor="middle">200 GbE</text>
+</g>
+<g id="pair-4-13">
+<path d="M256 442H316" stroke="#21619E" stroke-width="4"/>
+<path d="M884 442H944" stroke="#21619E" stroke-width="4"/>
+<text x="286" y="433" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<text x="914" y="433" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<path d="M432 442H768" stroke="#047768" stroke-width="5"/>
+<rect x="316" y="418" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="374" y="451" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R4</text>
+<circle cx="316" cy="442" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="432" cy="442" r="6" stroke="#047768" stroke-width="3" fill="#047768"/>
+<rect x="768" y="418" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="826" y="451" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R13</text>
+<circle cx="884" cy="442" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="768" cy="442" r="6" stroke="#047768" stroke-width="3" fill="#047768"/>
+<rect x="532" y="424" width="136" height="36" rx="0" fill="#F7FAFD" stroke="none" stroke-width="2"/>
+<text x="600" y="449" font-size="21" fill="#047768" font-weight="700" text-anchor="middle">200 GbE</text>
+</g>
+<g id="pair-15-14">
+<path d="M256 508H316" stroke="#21619E" stroke-width="4"/>
+<path d="M884 508H944" stroke="#21619E" stroke-width="4"/>
+<text x="286" y="499" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<text x="914" y="499" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<path d="M432 508H768" stroke="#6841AC" stroke-width="5"/>
+<rect x="316" y="484" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="374" y="517" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R15</text>
+<circle cx="316" cy="508" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="432" cy="508" r="6" stroke="#6841AC" stroke-width="3" fill="#6841AC"/>
+<rect x="768" y="484" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="826" y="517" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R14</text>
+<circle cx="884" cy="508" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="768" cy="508" r="6" stroke="#6841AC" stroke-width="3" fill="#6841AC"/>
+<rect x="499" y="490" width="202" height="36" rx="0" fill="#F7FAFD" stroke="none" stroke-width="2"/>
+<text x="600" y="515" font-size="21" fill="#6841AC" font-weight="700" text-anchor="middle">200 GbE · TP ring</text>
+</g>
+<g id="pair-1-12">
+<path d="M256 574H316" stroke="#21619E" stroke-width="4"/>
+<path d="M884 574H944" stroke="#21619E" stroke-width="4"/>
+<text x="286" y="565" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<text x="914" y="565" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<path d="M432 574H768" stroke="#047768" stroke-width="5"/>
+<rect x="316" y="550" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="374" y="583" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R1</text>
+<circle cx="316" cy="574" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="432" cy="574" r="6" stroke="#047768" stroke-width="3" fill="#047768"/>
+<rect x="768" y="550" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="826" y="583" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R12</text>
+<circle cx="884" cy="574" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="768" cy="574" r="6" stroke="#047768" stroke-width="3" fill="#047768"/>
+<rect x="532" y="556" width="136" height="36" rx="0" fill="#F7FAFD" stroke="none" stroke-width="2"/>
+<text x="600" y="581" font-size="21" fill="#047768" font-weight="700" text-anchor="middle">200 GbE</text>
+</g>
+<g id="pair-6-7">
+<path d="M256 640H316" stroke="#21619E" stroke-width="4"/>
+<path d="M884 640H944" stroke="#21619E" stroke-width="4"/>
+<text x="286" y="631" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<text x="914" y="631" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<path d="M432 640H768" stroke="#6841AC" stroke-width="5"/>
+<rect x="316" y="616" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="374" y="649" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R6</text>
+<circle cx="316" cy="640" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="432" cy="640" r="6" stroke="#6841AC" stroke-width="3" fill="#6841AC"/>
+<rect x="768" y="616" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="826" y="649" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R7</text>
+<circle cx="884" cy="640" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="768" cy="640" r="6" stroke="#6841AC" stroke-width="3" fill="#6841AC"/>
+<rect x="499" y="622" width="202" height="36" rx="0" fill="#F7FAFD" stroke="none" stroke-width="2"/>
+<text x="600" y="647" font-size="21" fill="#6841AC" font-weight="700" text-anchor="middle">200 GbE · TP ring</text>
+</g>
+<g id="pair-2-9">
+<path d="M256 706H316" stroke="#21619E" stroke-width="4"/>
+<path d="M884 706H944" stroke="#21619E" stroke-width="4"/>
+<text x="286" y="697" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<text x="914" y="697" font-size="16" fill="#21619E" font-weight="700" text-anchor="middle">200G</text>
+<path d="M432 706H768" stroke="#A4480C" stroke-width="3" stroke-dasharray="8 9"/>
+<rect x="316" y="682" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="374" y="715" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R2</text>
+<circle cx="316" cy="706" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="432" cy="706" r="6" stroke="#A4480C" stroke-width="3" fill="white"/>
+<rect x="768" y="682" width="116" height="48" rx="9" fill="white" stroke="#BED0E0" stroke-width="2"/>
+<text x="826" y="715" font-size="26" fill="#102843" font-weight="700" text-anchor="middle">R9</text>
+<circle cx="884" cy="706" r="6" stroke="#21619E" stroke-width="3" fill="#21619E"/>
+<circle cx="768" cy="706" r="6" stroke="#A4480C" stroke-width="3" fill="white"/>
+<rect x="532" y="688" width="136" height="36" rx="0" fill="#F7FAFD" stroke="none" stroke-width="2"/>
+<text x="600" y="713" font-size="21" fill="#A4480C" font-weight="700" text-anchor="middle">No cable</text>
+</g>
+<path d="M38 783H86" stroke="#21619E" stroke-width="4"/>
+<text x="100" y="790" font-size="20" fill="#102843" font-weight="700" text-anchor="start">Switch branch</text>
+<path d="M336 783H384" stroke="#047768" stroke-width="4"/>
+<text x="398" y="790" font-size="20" fill="#102843" font-weight="700" text-anchor="start">Direct pair</text>
+<path d="M604 783H652" stroke="#6841AC" stroke-width="4"/>
+<text x="666" y="790" font-size="20" fill="#102843" font-weight="700" text-anchor="start">Direct pair on TP ring</text>
+<path d="M953 783H1001" stroke="#A4480C" stroke-width="4" stroke-dasharray="8 9"/>
+<text x="1015" y="790" font-size="20" fill="#102843" font-weight="700" text-anchor="start">Open ports</text>
+<text x="600" y="831" font-size="20" fill="#445D76" font-weight="400" text-anchor="middle">All active links run at 200 GbE. No switch-to-switch trunk is used.</text>
+<text x="600" y="861" font-size="19" fill="#445D76" font-weight="400" text-anchor="middle">R denotes a logical rank. Q1–Q4 and branches a/b illustrate one possible port order.</text>
+</g></svg>

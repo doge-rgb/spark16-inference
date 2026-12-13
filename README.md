@@ -4,7 +4,7 @@ This repository contains model-specific inference recipes. The current Kimi depl
 
 | Model | Layout | Setup | Measurements |
 |---|---|---|---|
-| Kimi K3.1 Pro DERISKED v2 | 16 GPUs · TP16 · EP2 · PP1 · DSpark · 1,048,576 total positions | [Runbook](kimi-k3.1-1m/README.md) · [Rank placement](kimi-k3.1-1m/docs/layout.md) | [Single-stream results and GPU activity](kimi-k3.1-1m/BENCHMARK.md) |
+| Kimi K3.1 Pro DERISKED v2 | 16 GPUs · TP16 · EP2 · PP1 · DSpark · 1,048,576 total positions | [Runbook](kimi-k3.1-1m/README.md) · [Wiring diagram](kimi-k3.1-1m/docs/wiring.svg) · [Rank placement](kimi-k3.1-1m/docs/layout.md) | [Single-stream results and GPU activity](kimi-k3.1-1m/BENCHMARK.md) |
 | GLM 5.3 DERISKED RED FP8 | 8 GPUs · TP8 · DFlash2 | [Runbook](glm-5.3-fp8/README.md) · [Planner](glm-5.3-fp8/topology.py) | [Benchmarks](glm-5.3-fp8/BENCHMARK.md) |
 
 ## Kimi

@@ -6,6 +6,14 @@ The target spans all 16 GPUs in one pipeline stage. Expert parallelism splits th
 
 **Last completed single stream** · 32.70 visible tokens/s with 65,792 rendered input tokens and 350 generated tokens. TTFT was 149.74 s. Request-wide SM activity was 40.43% and Tensor Core activity was 7.07% on 28 of 30 valid sample opportunities. The 1,045,504-token input was stopped during prefill. **Near-capacity decode speed is unmeasured.** The three targets remain unmet. See the [results and measurement boundaries](BENCHMARK.md).
 
+## Network wiring
+
+![Sixteen GB10 systems, two switches and seven active direct links. The eighth pair has no cable.](docs/wiring.svg)
+
+[Full-size diagram](docs/wiring.svg) · [Cables, port roles and rank assignments](docs/layout.md)
+
+Each switch serves eight ranks. Two of the seven direct links carry the TP ring between groups. The dashed line marks the open ports on R2 and R9. Breakout positions are illustrative.
+
 ## Scope
 
 The portable launcher starts one rank per invocation. The caller supplies placement, the rendezvous and existing model mounts. The measured service also uses a site-specific partitioned loader, custom small-message collectives and seven-pair reductions. Its deployment components stay outside this repository. Benchmark results refer to that service.
