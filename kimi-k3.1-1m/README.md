@@ -1,10 +1,33 @@
-# Kimi K3.1 Pro · 16 GB10 systems · 1M context
+# Kimi K3.1 Pro · 16 GB10 systems · 128K and 1M
 
-The target spans all 16 GPUs in one pipeline stage. Expert parallelism splits the routed experts into two groups of eight. An independent group on each switch owns the attention history. The endpoint advertises **1,048,576 total positions** for the rendered chat and its answer.
+[128K setup](docs/daily-runtime.md) · [OpenCode client](docs/daily-runtime.md#opencode-client) · [Wiring](docs/layout.md) · [Benchmarks](BENCHMARK.md) · [Experiment ledger](benchmarks/experiments.md)
 
-[Physical layout and memory](docs/layout.md) · [Workloads, timings and GPU activity](BENCHMARK.md) · [Pinned artifacts](benchmarks/manifest.json)
+## 128K daily inference
 
-**Last completed single stream** · 32.70 visible tokens/s with 65,792 rendered input tokens and 350 generated tokens. TTFT was 149.74 s. Request-wide SM activity was 40.43% and Tensor Core activity was 7.07% on 28 of 30 valid sample opportunities. The 1,045,504-token input was stopped during prefill. **Near-capacity decode speed is unmeasured.** The three targets remain unmet. See the [results and measurement boundaries](BENCHMARK.md).
+A [functional check with reasoning enabled](benchmarks/experiments.md)
+passed a file lookup but failed conversational relevance in Build mode.
+The speed tests below used reasoning off.
+
+The [D4 coding recheck](benchmarks/daily-d4-20261217.json) passed retrieval,
+a single file read and independent code tests. Its warm follow-up produced
+419 visible tokens in 17.209 seconds, **24.35 tokens/s**. The earlier
+[five matched pairs](benchmarks/tool-rounds-20261217.md) measured **28.26**
+with six local heads versus **27.12** with 48 gathered verification heads.
+All five pairs favored local verification. None reached 30.
+
+These figures cover the full OpenCode CLI 2.5.1 follow-up process with
+reasoning off. The [daily client](daily_client.py) enables medium reasoning
+by default. Speed with reasoning on is unmeasured for this workload.
+The portable `resident6` option keeps the 24 latent histories on each GPU
+and runs six local heads. Its GPU results are unmeasured. See the
+[execution differences](docs/daily-runtime.md#execution-boundary).
+
+## 1M capacity
+
+The default portable layout divides attention history across two groups
+of eight GPUs. The limit of 1,048,576 positions includes the answer.
+
+**Near-capacity stream, Dec 17** · Profile C reached SSE DONE on 1,045,504 rendered input tokens. First visible text took 2,481.64 s. The 1,719 visible tokens measured **25.35 tokens/s** after first text and **0.674 tokens/s** over the whole request. Retrieval passed. Code structure failed and unit tests could not run, so this is a **partial** result. Decode-only SM activity reached 51.32% and Tensor Core activity reached 4.53%. [Measurement details](BENCHMARK.md) · [Acceptance criteria](GOAL.md) · [Experiment ledger](benchmarks/experiments.md)
 
 ## Network wiring
 
@@ -28,11 +51,11 @@ Use trusted, immutable snapshots of both checkpoints in the [manifest](benchmark
 | `K3_SWITCH_HCAS` | Comma-separated devices for the local switch without a leading equals sign |
 | `NCCL_IB_HCA` | Rank-specific collective interfaces including any TP crossing |
 | `GLOO_SOCKET_IFNAME` | Bootstrap interface reachable by all ranks |
-| `K3_HEAD_LAYOUT` | `separate` by default. Use `joined` on every rank for the [grouped attention experiment](benchmarks/components.md) |
+| `K3_HEAD_LAYOUT` | `separate` by default. Choose `resident6` for [128K](docs/daily-runtime.md) or `joined` for the [1M grouped attention experiment](benchmarks/components.md). Use the same value on all ranks |
 | `GID_INDEX` | RoCEv2 GID index for the prepared fabric. Defaults to 3 |
 | `LISTEN_ADDRESS` and `SERVE_PORT` | The API defaults to loopback on port 8000 |
 
-## Run
+## Run the default 1M layout
 
 Check placement locally with Python 3.10 or newer. Invoke the launch command on all 16 allocated hosts within one rendezvous window. Inspect container status per rank. Wait for the rank-zero model catalog before timing.
 

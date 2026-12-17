@@ -14,16 +14,17 @@ class Assignment:
     partner: int | None
     experts: tuple[int,int]
     tensor_slice: int
-    cache_layers: tuple[int,int,int]
+    cache_layers: tuple[int, ...]
 
-def layout():
+def layout(*, resident=False):
     assert sorted(sum(GROUPS,()))==list(range(16))
     out={}
     for side,group in enumerate(GROUPS):
         for slot,rank in enumerate(group):
             ep,tensor_slice=divmod(rank,8)
+            layers=tuple(range(24)) if resident else (slot,slot+8,slot+16)
             out[rank]=Assignment(rank,'AB'[side],slot,GROUPS[1-side][slot] if slot<7 else None,
-                                 (448*ep,448*(ep+1)-1),tensor_slice,(slot,slot+8,slot+16))
+                                 (448*ep,448*(ep+1)-1),tensor_slice,layers)
     for rank,row in out.items():
         nxt=out[(rank+1)%16]
         if row.switch!=nxt.switch:
@@ -31,4 +32,8 @@ def layout():
     return [out[r] for r in range(16)]
 
 if __name__=='__main__':
-    print(json.dumps(list(map(asdict,layout())),indent=2))
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--layout',choices=('separate','joined','resident6'),default='separate')
+    ranks=layout(resident=parser.parse_args().layout=='resident6')
+    print(json.dumps(list(map(asdict,ranks)),indent=2))

@@ -1,0 +1,56 @@
+{
+  "date": "2026-12-17",
+  "profile": "D4",
+  "runtime": "partitioned",
+  "runtime_sha256": "0348cd0720e4577c8827dad6ad88504143eaa6a38ff879db6caf6a7c25a54b54",
+  "manifest": "manifest.json",
+  "target": {
+    "id": "Blackfrost-Research/Kimi-K3.1-Pro-DERISKED-v2",
+    "commit": "85018f0b8b8724ae033e283a58e4562b7b6e2584"
+  },
+  "draft": {
+    "id": "Inferact/Kimi-K3.1-Pro-DSpark",
+    "commit": "50f5a10c9385fb9a225c534dda8f7a1f5ae87110"
+  },
+  "container": "lmsysorg/sglang@sha256:56e4024e21c35266192fd4c3313f39960156fcee1bee6aa8aab293e65131d838",
+  "sglang_commit": "a8ac86595c72cdd2f340a986020bdad69a06b65e",
+  "serving": {
+    "tp": 16, "ep": 2, "pp": 1, "direct_links": 7,
+    "model_context": 131072, "pool_positions": 131200, "prefill_chunk": 1024,
+    "active_request_limit": 1, "recurrent_slots": 8, "prefix_reuse": true,
+    "draft_tokens": 7, "verify_positions": 8, "resident_latent_layers": 24,
+    "prefill_heads": 6, "verify_heads": {"A": 48, "B": 6}
+  },
+  "workload": {
+    "client": "OpenCode CLI", "version": "2.5.1", "task": "read_once_then_code",
+    "seed": 31, "temperature": 0, "reasoning": "none",
+    "boundary": "followup_process_launch_to_exit",
+    "numerator": "final_visible_tokens", "includes_cold_ack": false
+  },
+  "deployment_recheck": {
+    "status": "pass", "arm": "B", "paired": false, "runs": 1,
+    "cold_ack_s": 25.41674, "visible": 419, "followup_s": 17.209106, "visible_tps": 24.35,
+    "rendered": [12885, 13067, 13164], "restored": [0, 12864, 13056],
+    "ranks_verified": 16, "followup_verify_rounds": [18, 99],
+    "retrieved": 3, "read_calls": 1, "file_marker": "pass", "independent_tests": "pass"
+  },
+  "earlier_precheck": {
+    "status": "partial", "reason": "missing_cold_ack_stream_timer_delta",
+    "paired": false, "visible_tps": null
+  },
+  "paired_comparison": {
+    "source": "tool-rounds-20261217.md",
+    "base_positions": 8192, "extension_positions": 128, "visible": 447,
+    "rendered": [12887, 13069, 13166], "restored": [0, 12864, 13056],
+    "followup_verify_rounds": [16, 94],
+    "pairs": [
+      {"order": "AB", "A_tps": 27.121, "B_tps": 28.293},
+      {"order": "BA", "A_tps": 26.400, "B_tps": 27.988},
+      {"order": "AB", "A_tps": 27.059, "B_tps": 28.040},
+      {"order": "BA", "A_tps": 27.120, "B_tps": 28.256},
+      {"order": "AB", "A_tps": 27.130, "B_tps": 28.270}
+    ],
+    "matched": 5, "B_faster": 5, "B_above_30": 0,
+    "median_visible_tps": {"A": 27.12, "B": 28.26}, "median_paired_gain_pct": 4.20
+  }
+}

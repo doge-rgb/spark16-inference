@@ -144,6 +144,12 @@ def register():
     for name in ('triton_sparse_mla','triton_sparse_mla_decode'):
         hook('sglang.kernels.ops.attention.dsa.'+name,compat._patch_triton_sparse_mla_smem)
     layout=os.environ.get('K3_HEAD_LAYOUT','separate')
+    if layout=='resident6':
+        # The daily path keeps native full-sized layer buffers. Never install
+        # the owner-only cell size or scratch allocator in this process.
+        from daily_runtime import install
+        install(hook)
+        return
     if layout=='joined':
         from joined_heads import exchange
         owner_cache.exchange=exchange

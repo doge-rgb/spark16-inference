@@ -3,7 +3,8 @@
 Experimental, opt-in. Each switch has its own full FP8 key bank. Distribute
 64-token pages inside it, retain all local top-2048 sets, gather (score, id)
 pairs, and select 2048 from their union. The approximations here are those of
-the original quantized indexer. Ties at the cutoff may be resolved differently.
+the original quantized indexer. The default can resolve cutoff ties differently.
+The ordered option resolves ties by logical position before translation.
 """
 
 def stripe_length(n,slot):
@@ -13,7 +14,7 @@ def stripe_length(n,slot):
     return whole*64+min(64,max(0,part-64*slot))
 
 
-def select_keys(slot,comm,q,bank,weight,table,lens,sms,observe=None):
+def select_keys(slot,comm,q,bank,weight,table,lens,sms,observe=None,*,ordered=False):
     import torch
     from sglang.srt.layers.attention.dsa.utils import (
         resolve_paged_mqa_logits_metadata_fn,resolve_fp8_paged_mqa_logits_fn)
@@ -42,25 +43,29 @@ def select_keys(slot,comm,q,bank,weight,table,lens,sms,observe=None):
     # int32 words preserve the whole FP32 score and global token position.
     part=table.new_empty((rows,k,2))
     topk_transform_paged_candidates_v2(scores,lengths,out_candidates=part,
-        world=8,rank=slot,page_bits=6)
+        world=8,rank=slot,page_bits=6,deterministic=ordered)
     union=part.new_empty((8,rows,k,2))
     comm.all_gather(union,part)
     values,ids=union.transpose(0,1).reshape(rows,k*8,2).unbind(-1)
     values=values.contiguous().view(torch.float32).masked_fill_(ids<0,-torch.inf)
+    if ordered:
+        from .ordered_index import ordered_union,logical_order
+        values,ids=ordered_union(values,ids)
     out=table.new_empty((rows,k))
     topk_transform_ragged_v2(values,lengths.new_full((rows,),8*k),
-        out_offsets=torch.zeros_like(lengths),out_indices=out)
+        out_offsets=torch.zeros_like(lengths),out_indices=out,deterministic=ordered)
     logical=ids.gather(1,out.long())
-    if observe is not None:observe(logical)
     # For a short sequence retain the original chronological filler order.
     trivial=torch.arange(k,dtype=torch.int32,device=table.device)[None,:]
     n=lens.view(rows,1)
     logical=torch.where(n<=k,torch.where(trivial<n,trivial,-1),logical)
+    if ordered:logical=logical_order(logical)
+    if observe is not None:observe(logical)
     page=table[:1].expand(rows,-1).gather(1,(logical.clamp_min(0)>>6).long())
     return torch.where(logical>=0,page*64+(logical&63),-1)
 
 
-def register_key_striping(hook,lookup):
+def register_key_striping(hook,lookup,*,ordered=False,policy=None):
     import functools
     def patch(module):
         original=module.Indexer._get_topk_paged
@@ -80,12 +85,14 @@ def register_key_striping(hook,lookup):
                     not metadata.topk_backend.should_use_topk_v2() or
                     pool.index_page_size!=64 or table.shape[1]<512):
                 return original(self,forward_batch,layer_id,q_fp8,weights,metadata)
+            if policy is not None and not policy.stripe(layer_id):
+                return original(self,forward_batch,layer_id,q_fp8,weights,metadata)
             slot,comm=lookup()
             cache=self._get_index_k_read_buffer(pool,layer_id).view(-1,64,1,132)
             if layer_id not in seen:
                 seen.add(layer_id)
                 print(f'StripedSelection layer={layer_id} page=64 slot={slot}',flush=True)
             return select_keys(slot,comm,q_fp8,cache,weights.squeeze(-1),table,
-                               metadata.get_seqlens_expanded(),self.sm_count)
+                               metadata.get_seqlens_expanded(),self.sm_count,ordered=ordered)
         module.Indexer._get_topk_paged=verify
     hook('sglang.srt.layers.attention.dsa.dsa_indexer',patch)

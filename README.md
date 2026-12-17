@@ -4,15 +4,27 @@ This repository contains model-specific inference recipes. The current Kimi depl
 
 | Model | Layout | Setup | Measurements |
 |---|---|---|---|
-| Kimi K3.1 Pro DERISKED v2 | 16 GPUs · TP16 · EP2 · PP1 · DSpark · 1,048,576 total positions | [Runbook](kimi-k3.1-1m/README.md) · [Wiring diagram](kimi-k3.1-1m/docs/wiring.svg) · [Rank placement](kimi-k3.1-1m/docs/layout.md) | [Single-stream results and GPU activity](kimi-k3.1-1m/BENCHMARK.md) |
+| Kimi K3.1 Pro DERISKED v2 | 16 GPUs · TP16 · EP2 · PP1 · DSpark · 128K daily / 1M capacity | [Runbook](kimi-k3.1-1m/README.md) · [Wiring diagram](kimi-k3.1-1m/docs/wiring.svg) · [Rank placement](kimi-k3.1-1m/docs/layout.md) | [Single-stream results and GPU activity](kimi-k3.1-1m/BENCHMARK.md) |
 | GLM 5.3 DERISKED RED FP8 | 8 GPUs · TP8 · DFlash2 | [Runbook](glm-5.3-fp8/README.md) · [Planner](glm-5.3-fp8/topology.py) | [Benchmarks](glm-5.3-fp8/BENCHMARK.md) |
 
 ## Kimi
 
+On the [D4 partitioned runtime](kimi-k3.1-1m/benchmarks/daily-d4-20261217.json),
+one deployment recheck reached **24.35 visible tokens/s**. The earlier
+[five matched pairs](kimi-k3.1-1m/benchmarks/tool-rounds-20261217.md)
+reached a median **28.26** with six local heads and **27.12** with
+gathered verification. Both measurements include one file read and
+two model calls from OpenCode CLI 2.5.1 launch to exit, with a warm
+prefix and reasoning disabled.
+
+The [portable 128K recipe](kimi-k3.1-1m/docs/daily-runtime.md) has offline
+tests only. Its GPU throughput is unmeasured. The 1M profile remains
+available for [capacity testing](kimi-k3.1-1m/BENCHMARK.md#near-capacity--2026-12-17).
+
 ```bash
 cd kimi-k3.1-1m
-./deploy.sh plan
-python3 -B -m unittest -q test_recipe
+K3_HEAD_LAYOUT=resident6 ./deploy.sh plan
+python3 -B -m unittest discover -q
 ```
 
 The planner emits all 16 rank assignments with their peer, expert interval and attention-cache layers. The [rank-local launcher](kimi-k3.1-1m/deploy.sh) takes placement information from the caller. Checkpoints, credentials and host inventories stay outside this repository. The benchmark report identifies the measured deployment and the scope of the portable implementation.

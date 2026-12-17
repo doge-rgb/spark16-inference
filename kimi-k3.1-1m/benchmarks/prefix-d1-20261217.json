@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-17",
+  "profile": "D1",
+  "status": "partial",
+  "manifest": "manifest.json",
+  "runtime_sha256": "43f3b4bee7c30f54ca363e2d9ac39eb50531f6d321ea13797439905588a7d7d1",
+  "inherit": "Profile C target, draft, tokenizer, chat format, quantization, transport, image, joined heads and prefill chunk. Partitioned test service only.",
+  "changes": {"context":131072, "pool":131200, "active":1, "recurrent_slots":8, "trace":true, "hybrid":"one append-only namespace, protected 64-position boundaries"},
+  "measurement": "Visible token counts use an independent tokenizer pass. Direct calls run from send through SSE DONE. Stream rates exclude the first visible token and its latency. Client rates include process launch through exit for one follow-up. Never count tool arguments or hidden tokens as text.",
+  "pair_design": "Single client, greedy, no thinking, 8192 rendered positions plus 128. Each pair uses the same seed and input. A primes then starts a fresh scope, B primes then reuses its scope. AB BA AB BA AB, seeds 31 through 35. Columns are independent medians over all completed requests, including failed answers. The maximum text gap is the maximum over all five requests per arm.",
+  "paired": [
+    {
+      "task":"three markers in order, no extra text", "budget":96, "status":"screened", "valid_pairs":5,
+      "input_sha256_by_seed":[
+        "b254639d626b0762bee0c2252b694470e28a1b3df6b29568344a67cb55a2179b",
+        "7d7f91caed8e42255688720136846386a0e94cf75d20f7f390e6830f435fc65e",
+        "f21673d4883ad05e7957228f2976a996cf68633067f9c95a6652cde5ac84bb96",
+        "c2ac435f39a896c4ba2360166d00218c9150f5a3129ae93d660a8ff37e2e25c9",
+        "54d9ced3c2d20048bd6234154d464d7cc0d7258332cbab9dd02d7797fd9429e7"
+      ],
+      "equal_output_ids":[true,true,true,true,true],
+      "B":{"restored":8192,"quality_passed":5,"visible":[20,22,21,19,18],"first_s":0.68468,"last_s":1.50688,"done_s":1.51314,"stream_tps":25.6686,"e2e_tps":13.4759,"e2e_by_seed":[12.1254,14.5393,14.6656,11.0289,13.4759],"median_gap_p50_ms":127.109,"median_gap_p95_ms":137.737,"worst_gap_ms":357.716},
+      "A":{"restored":0,"quality_passed":5,"visible":[20,22,21,19,18],"first_s":19.33573,"last_s":20.04678,"done_s":20.19288,"stream_tps":26.1843,"e2e_tps":0.9859,"e2e_by_seed":[0.9859,1.098,1.04,0.9323,0.9072],"median_gap_p50_ms":126.132,"median_gap_p95_ms":154.510,"worst_gap_ms":199.137}
+    },
+    {
+      "task":"interval merging in Python, ordered retrieval and at least four executable assertions", "budget":768, "status":"partial", "valid_pairs":0,
+      "input_sha256_by_seed":[
+        "14ef0f2ca31475b08a670ebfc7bcbdc885dc1a4576f4b04c3cab95a35ff74062",
+        "cf775f3ac0fb9810eb13a223be823bd2c01a659c34e9e0096053a91feaa831ed",
+        "7b4ebdb7a8b241022fe8763331c8ba5d6035aa04ea1eca4b6d5d2fad419f8474",
+        "b9c62038688b6809e6ff63f430116ed19b08e38eec4359658a737b8136bbbaea",
+        "b1b420786bfef0aa3b11717681f7faf17de8acebee7f37d5525a3a86cf30ddaa"
+      ],
+      "equal_output_ids":[false,false,false,false,false],
+      "B":{"restored":8192,"quality_passed":4,"visible":[768,355,394,413,352],"first_s":0.76179,"last_s":12.77788,"done_s":12.97375,"stream_tps":34.1248,"e2e_tps":32.1158,"e2e_by_seed":[33.1268,33.393,29.2502,31.8335,32.1158],"median_gap_p50_ms":132.898,"median_gap_p95_ms":214.011,"worst_gap_ms":440.431},
+      "A":{"restored":0,"quality_passed":5,"visible":[394,415,398,333,346],"first_s":19.20103,"last_s":29.90838,"done_s":30.06162,"stream_tps":35.6217,"e2e_tps":12.7044,"e2e_by_seed":[13.1064,13.4557,12.7044,11.6741,12.0563],"median_gap_p50_ms":133.974,"median_gap_p95_ms":220.207,"worst_gap_ms":551.966},
+      "exclusions":"First append exhausted the output budget and failed syntax. Four pairs passed behavioral checks with different accepted token IDs. Three additional cold replicates of seed 31 each passed the checks and had three different output hashes."
+    }
+  ],
+  "cli_version":"2.5.1",
+  "cli_follow_up":"Single archived session per trial. The synthetic project provides three markers at approximately 9%, 48% and 91% depth. With tool access, require exactly one read and successful retrieval of an extra seal. Only the second invocation is timed here. Client streaming TTFT is unmeasured.",
+  "client":[
+    {"task":"one read and Python","sampling":"greedy requested","restored":[12864,13056],"recomputed":[205,110],"rounds":[18,97],"visible":419,"exit_s":17.024881,"e2e_tps":24.61104,"quality":"pass"},
+    {"task":"Python","sampling":"greedy requested","restored":[12864],"recomputed":[176],"visible":345,"exit_s":11.05996,"e2e_tps":31.19360,"quality":"pass"},
+    {"task":"one read and Python","sampling":"native","restored":[12864,13056],"recomputed":[203,108],"rounds":[16,101],"visible":413,"exit_s":17.61911,"e2e_tps":23.44046,"quality":"pass"},
+    {"task":"Python","sampling":"native","restored":[12864],"recomputed":[178],"visible":6369,"exit_s":325.114445,"e2e_tps":19.59002,"quality":"failed","reason":"missing markers and invalid syntax"},
+    {"task":"Python, first brief","sampling":"native","restored":[12864],"recomputed":[176],"visible":544,"exit_s":17.924449,"e2e_tps":30.34961,"quality":"failed","reason":"required examples absent"}
+  ],
+  "lifecycle":{"requests":16,"pressure_requests":15,"competing_scopes":10,"eviction_delta":12,"evicted_positions":33152,"recheck_restored":1024,"uncommitted_reuse_observed":false},
+  "memory_coding":{"available_min_mib":9352.01,"swap_peak_mib":3980.2,"cuda_allocator_peak_mib":99686.6426,"oom_kills":0},
+  "limits":"Final token equivalence alone does not verify draft history. The short fixture shows different speculative acceptance histograms despite identical accepted outputs. No daily or 1M promotion."
+}

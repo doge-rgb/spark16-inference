@@ -3,9 +3,19 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 image=lmsysorg/sglang@sha256:56e4024e21c35266192fd4c3313f39960156fcee1bee6aa8aab293e65131d838
+mode=${K3_HEAD_LAYOUT:-separate}
+chunk=${PREFILL_CHUNK:-1024}
 case "${1:-plan}" in
-  plan) exec python3 -B "$root/topology.py" ;;
-  start|stop|status|args) ;;
+  plan|start|args)
+    case "$mode" in
+      separate|joined) context=1048576 capacity=1048704 requests=2 states=2 ;;
+      resident6)
+        [[ "$chunk" == 1024 ]] || { echo 'resident6 requires PREFILL_CHUNK=1024' >&2; exit 2; }
+        context=131072 capacity=131200 requests=1 states=8 ;;
+      *) echo 'Invalid K3_HEAD_LAYOUT' >&2; exit 2 ;;
+    esac
+    if [[ ${1:-plan} == plan ]]; then exec python3 -B "$root/topology.py" --layout "$mode"; fi ;;
+  stop|status) ;;
   *) echo 'Use plan, args, start, status or stop' >&2; exit 2 ;;
 esac
 [[ ${RANK_ID:-} =~ ^([0-9]|1[0-5])$ ]] || { echo 'Set RANK_ID in 0..15' >&2; exit 2; }
@@ -22,17 +32,14 @@ esac
 : "${K3_SWITCH_HCAS:?Supply the local-switch HCA names separated by commas}"
 : "${NCCL_IB_HCA:?Select the interfaces for the TP ring}"
 : "${GLOO_SOCKET_IFNAME:?Select the bootstrap interface}"
-mode=${K3_HEAD_LAYOUT:-separate}
-case "$mode" in separate|joined) ;; *) echo 'Invalid K3_HEAD_LAYOUT' >&2; exit 2 ;; esac
-chunk=${PREFILL_CHUNK:-1024}
 case "$chunk" in 256|512|1024|2048|4096) ;; *) exit 2 ;; esac
 args=( -m sglang.launch_server --model-path /weights --trust-remote-code
        --served-model-name Kimi-K3.1-Pro-DERISKED-v2 --disable-multimodal
        --tp-size 16 --pp-size 1 --ep-size 2 --moe-a2a-backend none
        --nnodes 16 --node-rank "$RANK_ID" --dist-init-addr "$RENDEZVOUS"
        --host "${LISTEN_ADDRESS:-127.0.0.1}" --port "${SERVE_PORT:-8000}"
-       --context-length 1048576 --max-total-tokens 1048704 --max-running-requests 2
-       --max-mamba-cache-size 2 --chunked-prefill-size "$chunk" --max-prefill-tokens "$chunk"
+       --context-length "$context" --max-total-tokens "$capacity" --max-running-requests "$requests"
+       --max-mamba-cache-size "$states" --chunked-prefill-size "$chunk" --max-prefill-tokens "$chunk"
        --cuda-graph-max-bs-decode 1 --enable-cudagraph-gc --disable-prefill-cuda-graph
        --disable-radix-cache --disable-custom-all-reduce --weight-loader-drop-cache-after-load
        --moe-runner-backend marlin --dsa-decode-backend triton --dsa-prefill-backend triton

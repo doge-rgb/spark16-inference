@@ -7,6 +7,7 @@ the visible stream boundary. It does not check semantic accuracy.
 import argparse
 from datetime import datetime, timezone
 import http.client
+import hashlib
 import json
 from pathlib import Path
 import socket
@@ -27,42 +28,147 @@ def events(source):
             pending=[]
     if pending:yield '\n'.join(pending)
 
-def summarize(source,start,clock=time.perf_counter):
-    first=last=None
-    usage={}
-    reason=None
-    wrong_model=False
-    extra=False
-    text_events=0
+def _count(value):
+    return value if type(value) is int and value >= 0 else None
+
+
+def distribution(values):
+    """Milliseconds, nearest-rank percentiles. Empty sets stay unmeasured."""
+    import math
+    xs = sorted(values)
+    result = {"count": len(xs)}
+    for key, q in (("p50_ms", .5), ("p95_ms", .95), ("max_ms", 1.)):
+        result[key] = round(xs[math.ceil(q * len(xs)) - 1], 6) if xs else None
+    return result
+
+
+def emitted_tpot_ns(stamps, count):
+    """Accept one server monotonic timestamp per *emitted* token, in ns."""
+    if not stamps or _count(count) is None or len(stamps) != count:
+        raise ValueError("missing emitted timestamps")
+    if any(_count(t) is None for t in stamps) or any(b < a for a,b in zip(stamps,stamps[1:])):
+        raise ValueError("invalid emitted timestamps")
+    return distribution([(b-a) / 1e6 for a,b in zip(stamps,stamps[1:])])
+
+
+def summarize(source, start, clock=time.perf_counter, *, count_text=None, agent=False, review=None):
+    """Read one SSE stream. Optional retokenization happens after DONE.
+
+    The historical usage-based fields are emitted only for unambiguous plain
+    text. A tool or reasoning stream needs an independent visible-token counter.
+    """
+    times, parts = [], []
+    reasoning, tools = [], {}
+    usage = {}
+    finish = done = None
+    wrong = False
+    previous = start
     for payload in events(source):
-        now=clock()
-        if payload=='[DONE]':
-            last=now
+        now = clock()
+        if now < previous:
+            raise ValueError("non-monotonic clock")
+        previous = now
+        if payload == "[DONE]":
+            done = now
             break
-        data=json.loads(payload)
-        if 'error' in data:return {'status':'failed','error':'server event'}
-        if 'model' in data and data['model']!=SERVE_ID:wrong_model=True
-        if data.get('usage'):usage=data['usage']
-        for choice in data.get('choices',[]):
-            delta=choice.get('delta') or {}
-            if choice.get('index',0)!=0 or any(delta.get(k) for k in ('reasoning','reasoning_content','tool_calls')):
-                extra=True
-            if isinstance(delta.get('content'),str) and delta['content']:
-                if first is None:first=now
-                text_events+=1
-            if choice.get('finish_reason'):reason=choice['finish_reason']
-    n=usage.get('completion_tokens')
-    hidden=(usage.get('completion_tokens_details') or {}).get('reasoning_tokens')
-    cache=(usage.get('prompt_tokens_details') or {}).get('cached_tokens')
-    valid=(not wrong_model and not extra and hidden in (0,None) and
-            isinstance(n,int) and n>1 and first is not None and last is not None
-            and last>first>=start and reason in ('stop','length') and text_events>1)
-    return dict(status='ok' if valid else 'partial',finish=reason if reason in ('length','stop') else None,
-        prompt_tokens=usage.get('prompt_tokens'),completion_tokens=n,cached=cache,reasoning=hidden,
-        ttft_seconds=round(first-start,6) if first is not None else None,
-        duration_seconds=round(last-start,6) if last is not None else None,
-        visible_tokens_per_second=round((n-1)/(last-first),4) if valid else None,
-        end_to_end_tokens_per_second=round(n/(last-start),4) if valid else None)
+        data = json.loads(payload)
+        if "error" in data:
+            return {"status": "failed", "error": "server event"}
+        wrong |= data.get("model", SERVE_ID) != SERVE_ID
+        usage = data.get("usage") or usage
+        choices = data.get("choices") or []
+        wrong |= len(choices) > 1
+        for choice in choices:
+            delta = choice.get("delta") or {}
+            wrong |= choice.get("index", 0) != 0
+            content = delta.get("content")
+            if content:
+                if not isinstance(content, str):
+                    wrong = True
+                else:
+                    parts.append(content)
+                    times.append(now)
+            thinking = delta.get("reasoning_content") or delta.get("reasoning")
+            if thinking:
+                if not isinstance(thinking, str):
+                    wrong = True
+                else:
+                    reasoning.append(thinking)
+            calls = delta.get("tool_calls") or []
+            if delta.get("function_call"):
+                calls = [{"function": delta["function_call"]}]
+            for call in calls:
+                fn = call.get("function") or {}
+                slot = tools.setdefault(call.get("index", 0), [[], []])
+                for i, key in enumerate(("name", "arguments")):
+                    if fn.get(key):
+                        slot[i].append(fn[key])
+            finish = choice.get("finish_reason") or finish
+
+    n = _count(usage.get("completion_tokens"))
+    details = usage.get("completion_tokens_details") or {}
+    hidden = _count(details.get("reasoning_tokens"))
+    cache = _count((usage.get("prompt_tokens_details") or {}).get("cached_tokens"))
+    if "reasoning_tokens" in details and hidden is None or hidden and (n is None or hidden > n):
+        wrong = True
+    text = "".join(parts)
+    first, last = (times[0],times[-1]) if times else (None, None)
+    mixed = bool(reasoning or tools or hidden)
+    complete = (not wrong and done is not None and done > start and n is not None and n > 0
+                and finish in ("stop", "length", "tool_calls"))
+    plain = (complete and not mixed and finish != "tool_calls" and n > 1
+             and len(times) > 1 and done > first and bool(text.strip()))
+    reviewed_short = (review is not None and complete and not mixed and len(times)==1
+                      and finish=="stop" and bool(text.strip()) and count_text is not None)
+    valid = plain or reviewed_short or bool(agent and complete and (text.strip() or tools) and count_text is not None)
+    def token_count(s):
+        if not s or count_text is None or not complete:
+            return None
+        value = _count(count_text(s))
+        if value is None:
+            raise ValueError("invalid text count")
+        return value
+    visible = token_count(text) if count_text is not None else (n if plain else None)
+    tool_parts = [[token_count("".join(field)) for field in pair] for pair in tools.values()]
+    first_count = token_count(parts[0]) if len(parts) > 1 else None
+    def seconds(ts):
+        return round(ts-start, 9) if ts is not None else None
+    def rate(count, a, b):
+        if count is None or count <= 0 or a is None or b is None or b <= a:
+            return None
+        return round(count/(b-a), 4)
+    eligible = valid and visible and text.strip() and first is not None
+    quality = 'not measured'
+    if complete and review is not None:
+        calls = [tuple(''.join(parts) for parts in pair) for pair in tools.values()]
+        quality = 'pass' if review(text, calls) is True else 'failed'
+        if quality != 'pass':
+            valid = False
+    return dict(
+        status="ok" if valid else "partial", stream_complete=complete, quality=quality,
+        finish=finish if finish in ("length", "stop", "tool_calls") else None,
+        prompt_tokens=_count(usage.get("prompt_tokens")), completion_tokens=n,
+        cached=cache, reasoning=hidden, reasoning_chars=sum(map(len, reasoning)),
+        reasoning_text_tokens=token_count("".join(reasoning)),
+        tool_calls=len(tools), tool_name_argument_text_tokens=tool_parts,
+        draft_tokens=_count(details.get("draft_tokens")),
+        visible_text_tokens=visible, visible_chars=len(text),
+        visible_count_source=("retokenized" if count_text is not None else "plain_usage") if visible is not None else None,
+        first_chunk_tokens=first_count, text_events=len(times),
+        ttft_seconds=seconds(first), last_text_seconds=seconds(last),
+        duration_seconds=seconds(done), done_seconds=seconds(done),
+        text_arrival_ms=[round((t-start)*1000, 6) for t in times],
+        text_gaps=distribution([(b-a)*1000 for a,b in zip(times,times[1:])]),
+        server_emitted_tpot=None,
+        visible_tokens_per_second=rate(n-1,first,done) if plain else None,
+        end_to_end_tokens_per_second=rate(n,start,done) if plain else None,
+        visible_e2e_to_done=rate(visible,start,done) if eligible else None,
+        visible_e2e_to_text=rate(visible,start,last) if eligible else None,
+        visible_after_first_to_done=rate(visible-1,first,done) if eligible and len(times)>1 else None,
+        visible_after_first_to_text=rate(visible-1,first,last) if eligible else None,
+        visible_after_first_chunk_to_text=rate(visible-first_count,first,last)
+            if eligible and first_count is not None else None)
+
 
 def connection(uri,seconds):
     kind={'http':http.client.HTTPConnection,'https':http.client.HTTPSConnection}.get(uri.scheme)
@@ -70,7 +176,7 @@ def connection(uri,seconds):
         raise ValueError('invalid API origin')
     return kind(uri.hostname,uri.port,timeout=seconds)
 
-def send(uri,suffix,body=None,stream=False):
+def send(uri,suffix,body=None,stream=False,**options):
     msg=json.dumps(body,ensure_ascii=False,separators=(',',':')).encode() if body is not None else None
     conn=connection(uri,10800 if stream else 300)
     path=uri.path.rstrip('/')+suffix
@@ -83,32 +189,57 @@ def send(uri,suffix,body=None,stream=False):
         conn.request('GET' if msg is None else 'POST',path,msg,{'Content-Type':'application/json'})
         reply=conn.getresponse()
         if reply.status!=200:raise RuntimeError('HTTP '+str(reply.status))
-        return summarize(reply,start) if stream else json.load(reply)
+        return summarize(reply,start,**options) if stream else json.load(reply)
     finally:conn.close()
 
-def run(uri,messages,maximum,expected):
+def run(uri,messages,maximum,expected,*,reasoning='none',cache='cold',limit=LIMIT,tools=None,
+        scope=None,review=None,transport=None,seed=None):
+    request = send if transport is None else transport
+    if cache == 'either': cache='observe'
+    if cache not in ('cold','hit','observe'):
+        raise ValueError('invalid cache condition')
     if not isinstance(messages,list) or not messages:raise ValueError('empty messages')
     if any(not isinstance(m,dict) or not isinstance(m.get('content'),str) or
            m.get('role') not in ('user','assistant','system') for m in messages):
         raise ValueError('invalid message')
-    candidates=[m.get('max_model_len') for m in send(uri,'/models')['data'] if m['id']==SERVE_ID]
-    if candidates!=[LIMIT]:raise RuntimeError('unexpected capacity')
-    base=dict(model=SERVE_ID,messages=messages,reasoning_effort='none')
-    counted=send(uri,'/tokenize',base)
+    candidates=[m.get('max_model_len') for m in request(uri,'/models')['data'] if m['id']==SERVE_ID]
+    if type(limit) is not int or not 1<=limit<=LIMIT or candidates!=[limit]:raise RuntimeError('unexpected capacity')
+    base=dict(model=SERVE_ID,messages=messages,reasoning_effort=reasoning)
+    if tools is not None:
+        if not isinstance(tools,list) or not tools:
+            raise ValueError('invalid tools')
+        base['tools']=tools
+    counted=request(uri,'/tokenize',base)
     size=counted['count']
-    if size!=len(counted['tokens']) or not 2<=maximum<=LIMIT-size:
+    if size!=len(counted['tokens']) or not 2<=maximum<=limit-size:
         raise ValueError('invalid allocation')
     if expected is not None and size!=expected:raise ValueError('input shape mismatch')
+    rendered_hash=hashlib.sha256(json.dumps(counted['tokens'],separators=(',',':')).encode()).hexdigest()
     del counted
+    def text_count(value):
+        data=request(uri,'/tokenize',dict(model=SERVE_ID,prompt=value,add_special_tokens=False))
+        if data['count']!=len(data['tokens']):
+            raise ValueError('bad token count')
+        return data['count']
     params=dict(base,stream=True,stream_options={'include_usage':True},temperature=0,max_tokens=maximum)
+    if scope is not None:
+        if not isinstance(scope,str) or not scope: raise ValueError('invalid session scope')
+        params['cache_salt']=scope
+    if seed is not None:
+        if type(seed) is not int: raise ValueError('invalid seed')
+        params['seed']=seed
     stamp=datetime.now(timezone.utc).isoformat()
-    result=send(uri,'/chat/completions',params,True)
-    result.update(utc=stamp,server_limit=LIMIT,input_positions=size,output_budget=maximum,
-                  clients=1,quality='not measured',model=SERVE_ID)
+    result=request(uri,'/chat/completions',params,True,count_text=text_count,review=review,agent=bool(reasoning!='none' or tools))
+    result.update(utc=stamp,server_limit=limit,input_positions=size,output_budget=maximum,
+                  tokenizer_input_sha256=rendered_hash,reasoning_mode=reasoning,cache_expectation=cache,
+                  clients=1,model=SERVE_ID,seed=seed)
     if result['status']=='ok':
         # K3 API usage omits the three generation-stub positions.
-        if (result['prompt_tokens']!=size-3 or result['cached']!=0 or
-                result['reasoning']!=0 or result['completion_tokens']>maximum):
+        if (result['prompt_tokens']!=size-3 or
+                (cache=='cold' and result['cached']!=0) or
+                (cache=='hit' and not result['cached']) or
+                (reasoning=='none' and (result['reasoning']!=0 or result['reasoning_chars'])) or
+                result['completion_tokens']>maximum):
             result['status']='partial'
     return result
 
@@ -118,9 +249,15 @@ def main():
     parser.add_argument('messages',type=Path,help='private file containing a JSON array')
     parser.add_argument('--max-output',type=int,default=3072)
     parser.add_argument('--expect-input',type=int)
+    parser.add_argument('--cache',choices=['cold','hit','observe','either'],default='cold')
+    parser.add_argument('--limit',type=int,default=LIMIT,help='expected server capacity, including the answer')
+    parser.add_argument('--reasoning',choices=['none','low','medium','high'],default='none')
+    parser.add_argument('--tools',type=Path,help='private JSON tool schemas, no tool execution')
     args=parser.parse_args()
     try:
-        out=run(urlsplit(args.base),json.loads(args.messages.read_text()),args.max_output,args.expect_input)
+        out=run(urlsplit(args.base),json.loads(args.messages.read_text()),args.max_output,args.expect_input,
+                reasoning=args.reasoning,cache=args.cache,limit=args.limit,
+                tools=json.loads(args.tools.read_text()) if args.tools else None)
     except (ValueError,RuntimeError,OSError,KeyError,TypeError,http.client.HTTPException) as exc:
         out=dict(status='failed',error=type(exc).__name__)
     print(json.dumps(out,indent=2))

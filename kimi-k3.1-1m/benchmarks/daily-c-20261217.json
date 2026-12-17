@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-17",
+  "manifest": "manifest.json",
+  "profile": "C",
+  "runtime_sha256": "1ba4c7d356e9d9be40d000b20c75e4dd5cc02253524160de691ca2186ce2fdb7",
+  "client_measure_sha256": "5476badc104140ea29a4cf7d9b5749079479f797f46f4e4586dd8890ac2b04ec",
+  "scope": "Measured partitioned service with seven direct links, joined heads, 1024-token chunks, full context pool, no prefix reuse",
+  "workload": "Synthetically generated Python interval fixtures with three markers near 9%, 48% and 91%. Merge intervals, handle invalid input, add four assert examples. The second turn includes a 128-position extension. Greedy, one client, no reasoning, seed 31.",
+  "boundaries": "All times are seconds from sending a chat request. End-to-end rate uses all visible tokens through SSE DONE. Streaming rate excludes the first token and time to first text. Counts use a separate tokenizer pass. Text gaps are SSE text arrivals in ms. No per-token server trace on C.",
+  "output_budget": 768,
+  "status": "partial",
+  "runs": [
+    {
+      "input": 65664, "input_sha256": "7d85a1cca4ab0239b81dd4109f5d4964676826edf17122b821f191427b897e3c",
+      "cached": 0, "output_usage": 360, "visible": 353, "graph_replays": 76,
+      "first": 150.601227416, "last": 160.526135125, "done": 160.782701833,
+      "stream_tps": 34.5726, "e2e_tps": 2.1955, "gap_ms": [134.213083,204.307,246.595208],
+      "retrieved": 3, "independent_tests_passed": 4, "assert_examples": 0, "quality": "failed"
+    },
+    {
+      "input": 32896, "input_sha256": "412786bb00eea9659e6e518f64e78ab1ed6a9e0185afb24fadfb6e1765017036",
+      "cached": 0, "output_usage": 357, "visible": 350, "graph_replays": 74,
+      "first": 75.395207458, "last": 84.869951042, "done": 85.021537542,
+      "stream_tps": 36.2547, "e2e_tps": 4.1166, "gap_ms": [132.267042,215.649916,262.070334],
+      "retrieved": 3, "independent_tests_passed": 4, "assert_examples": 4, "quality": "pass"
+    },
+    {
+      "input": 8320, "input_sha256": "065ae6b9c2abef0a3edcd3ed7692f600b1ce85bc17817adf72135667fa719b37",
+      "cached": 0, "output_usage": 350, "visible": 343, "graph_replays": 71,
+      "first": 20.16315575, "last": 29.286993583, "done": 29.507969208,
+      "stream_tps": 36.5978, "e2e_tps": 11.624, "gap_ms": [130.901333,219.498083,246.904291],
+      "retrieved": 3, "independent_tests_passed": 4, "assert_examples": 0, "quality": "failed"
+    }
+  ],
+  "client": {
+    "name": "OpenCode CLI 2.5.1",
+    "workload": "Two turns of the 8192-position fixture with a direct text reply requested and tool execution denied. Natural client template and overhead.",
+    "mode": "text only",
+    "requested_reasoning": "none",
+    "first_turn_input": 12887,
+    "followup_input": 13042,
+    "followup_user_text_sha256": "2da9123ec4d9e1e153ead5152d00fb7a12bdb15810fe34a7e9617be305e70253",
+    "output_usage": 519, "visible": 512, "verify_calls": 107,
+    "server_first_token_s": 29.91766689, "server_after_first_usage_tps": 36.2185,
+    "client_process_s": 44.349618, "visible_process_tps": 11.54463,
+    "quality": "pass", "cli_text_events": 1,
+    "client_stream_ttft": "not measured",
+    "prior_attempt": "Failed at the first turn with one denied tool event and two generations. No comparable follow-up."
+  }
+}
