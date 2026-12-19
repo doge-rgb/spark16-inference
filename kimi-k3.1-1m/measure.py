@@ -58,7 +58,7 @@ def summarize(source, start, clock=time.perf_counter, *, count_text=None, agent=
     text. A tool or reasoning stream needs an independent visible-token counter.
     """
     times, parts = [], []
-    reasoning, tools = [], {}
+    reasoning, tools, thought_times = [], {}, []
     usage = {}
     finish = done = None
     wrong = False
@@ -94,6 +94,7 @@ def summarize(source, start, clock=time.perf_counter, *, count_text=None, agent=
                     wrong = True
                 else:
                     reasoning.append(thinking)
+                    thought_times.append(now)
             calls = delta.get("tool_calls") or []
             if delta.get("function_call"):
                 calls = [{"function": delta["function_call"]}]
@@ -137,6 +138,9 @@ def summarize(source, start, clock=time.perf_counter, *, count_text=None, agent=
         if count is None or count <= 0 or a is None or b is None or b <= a:
             return None
         return round(count/(b-a), 4)
+    thought_count = token_count("".join(reasoning))
+    first_thought = thought_times[0] if thought_times else None
+    first_delta = min(times[:1] + thought_times[:1], default=None)
     eligible = valid and visible and text.strip() and first is not None
     quality = 'not measured'
     if complete and review is not None:
@@ -149,7 +153,11 @@ def summarize(source, start, clock=time.perf_counter, *, count_text=None, agent=
         finish=finish if finish in ("length", "stop", "tool_calls") else None,
         prompt_tokens=_count(usage.get("prompt_tokens")), completion_tokens=n,
         cached=cache, reasoning=hidden, reasoning_chars=sum(map(len, reasoning)),
-        reasoning_text_tokens=token_count("".join(reasoning)),
+        reasoning_text_tokens=thought_count,
+        first_thought_seconds=seconds(first_thought), first_delta_seconds=seconds(first_delta),
+        last_thought_seconds=seconds(thought_times[-1]) if thought_times else None,
+        reasoning_text_tps=rate(thought_count-1, first_thought, thought_times[-1])
+            if valid and thought_count and len(thought_times)>1 else None,
         tool_calls=len(tools), tool_name_argument_text_tokens=tool_parts,
         draft_tokens=_count(details.get("draft_tokens")),
         visible_text_tokens=visible, visible_chars=len(text),
@@ -193,7 +201,7 @@ def send(uri,suffix,body=None,stream=False,**options):
     finally:conn.close()
 
 def run(uri,messages,maximum,expected,*,reasoning='none',cache='cold',limit=LIMIT,tools=None,
-        scope=None,review=None,transport=None,seed=None):
+        scope=None,review=None,transport=None,seed=None,session_mode=None):
     request = send if transport is None else transport
     if cache == 'either': cache='observe'
     if cache not in ('cold','hit','observe'):
@@ -225,6 +233,13 @@ def run(uri,messages,maximum,expected,*,reasoning='none',cache='cold',limit=LIMI
     if scope is not None:
         if not isinstance(scope,str) or not scope: raise ValueError('invalid session scope')
         params['cache_salt']=scope
+    if session_mode is not None:
+        import re
+        from experiments.edit_history import APPEND, EDIT
+        if (session_mode not in (APPEND, EDIT) or limit != LIMIT or reasoning != 'medium'
+                or not scope or not re.fullmatch(r'c16-[0-9a-f]{32}', scope)):
+            raise ValueError('invalid 1M session profile')
+        params['extra_key']=session_mode
     if seed is not None:
         if type(seed) is not int: raise ValueError('invalid seed')
         params['seed']=seed

@@ -2,6 +2,23 @@
 
 [128K setup](docs/daily-runtime.md) · [OpenCode client](docs/daily-runtime.md#opencode-client) · [Wiring](docs/layout.md) · [Benchmarks](BENCHMARK.md) · [Experiment ledger](benchmarks/experiments.md)
 
+## Experimental 1M session
+
+The [December 19 measurements](BENCHMARK.md#session-results--2026-12-19) cover a separate partitioned deployment. The new portable path is experimental. It has no end-to-end validation or speed claim. The original default stays unchanged.
+
+Use the [rank inputs and pinned snapshots](#scope). Select the same layout on all 16 ranks. Drain an existing service before switching. This option uses joined attention, one active request, 1,048,576 positions, eight recurrent slots, 1,024-position chunks and the native hybrid cache.
+
+```bash
+K3_HEAD_LAYOUT=session ./deploy.sh plan
+K3_HEAD_LAYOUT=session ./deploy.sh args
+K3_HEAD_LAYOUT=session ./start.sh
+python3 -B daily_client.py --session "$PROVIDER" "$MODEL"
+```
+
+The client needs OpenCode 2.5.1 and an existing provider pointing to this model. It selects medium reasoning, a 16,384-token output cap and a fresh session scope. [The scheduler adapter](session_runtime.py) restricts reuse to verified native KV and recurrent checkpoints after draft injection. [Edit history](experiments/edit_history.py) keeps up to four input boundary digests. [Grammar exchange](experiments/grammar_exchange.py) uses the TP device group. Its transport differs from the measured deployment. Keep separate deployment controls for cooling and fabric routing.
+
+[Replay](session_replay.py) accepts a local JSON array of three objects with full text `messages`, an `expected` visible answer and integer `budget`. Use an aligned primer, a longer append and an equally long replacement with a different answer. Run `python3 -B session_replay.py "$CASES" --base "$API_BASE"` against a trusted service. The output omits transcripts. Drain and stop each rank with `./stop.sh` before restoring the former layout.
+
 ## 128K daily inference
 
 A [functional check with reasoning enabled](benchmarks/experiments.md)
@@ -51,7 +68,7 @@ Use trusted, immutable snapshots of both checkpoints in the [manifest](benchmark
 | `K3_SWITCH_HCAS` | Comma-separated devices for the local switch without a leading equals sign |
 | `NCCL_IB_HCA` | Rank-specific collective interfaces including any TP crossing |
 | `GLOO_SOCKET_IFNAME` | Bootstrap interface reachable by all ranks |
-| `K3_HEAD_LAYOUT` | `separate` by default. Choose `resident6` for [128K](docs/daily-runtime.md) or `joined` for the [1M grouped attention experiment](benchmarks/components.md). Use the same value on all ranks |
+| `K3_HEAD_LAYOUT` | `separate` by default. Choose `session` for single-request 1M, `resident6` for [128K](docs/daily-runtime.md) or `joined` for the [1M grouped attention experiment](benchmarks/components.md). Use the same value on all ranks |
 | `GID_INDEX` | RoCEv2 GID index for the prepared fabric. Defaults to 3 |
 | `LISTEN_ADDRESS` and `SERVE_PORT` | The API defaults to loopback on port 8000 |
 

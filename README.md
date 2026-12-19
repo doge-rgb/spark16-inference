@@ -9,6 +9,14 @@ This repository contains model-specific inference recipes. The current Kimi depl
 
 ## Kimi
 
+### 1M session results · 2026-12-19
+
+[Measured deployment](kimi-k3.1-1m/BENCHMARK.md#session-results--2026-12-19) · [Portable session code](kimi-k3.1-1m/README.md#experimental-1m-session)
+
+For one 8,192-position edit with medium reasoning, restoring 7,168 positions reduced time to the first reasoning delta from 18.22 to 2.38 seconds and total latency from 21.84 to 6.00 seconds. The answer matched but reasoning IDs differed. Both near-capacity attempts stopped during prefill. The portable implementation has no measured GPU result.
+
+### D4 · 2026-12-17
+
 On the [D4 partitioned runtime](kimi-k3.1-1m/benchmarks/daily-d4-20261217.json),
 one deployment recheck reached **24.35 visible tokens/s**. The earlier
 [five matched pairs](kimi-k3.1-1m/benchmarks/tool-rounds-20261217.md)

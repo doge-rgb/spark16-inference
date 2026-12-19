@@ -34,6 +34,6 @@ def layout(*, resident=False):
 if __name__=='__main__':
     import argparse
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--layout',choices=('separate','joined','resident6'),default='separate')
+    parser.add_argument('--layout',choices=('separate','joined','session','resident6'),default='separate')
     ranks=layout(resident=parser.parse_args().layout=='resident6')
     print(json.dumps(list(map(asdict,ranks)),indent=2))

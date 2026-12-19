@@ -5,10 +5,16 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 image=lmsysorg/sglang@sha256:56e4024e21c35266192fd4c3313f39960156fcee1bee6aa8aab293e65131d838
 mode=${K3_HEAD_LAYOUT:-separate}
 chunk=${PREFILL_CHUNK:-1024}
+cache_flags=(--disable-radix-cache)
 case "${1:-plan}" in
   plan|start|args)
     case "$mode" in
       separate|joined) context=1048576 capacity=1048704 requests=2 states=2 ;;
+      session)
+        [[ "$chunk" == 1024 ]] || { echo 'session requires PREFILL_CHUNK=1024' >&2; exit 2; }
+        context=1048576 capacity=1048704 requests=1 states=8
+        cache_flags=(--mamba-radix-cache-strategy extra_buffer
+                     --hybrid-cache-checkpoints-level 2 --enable-cache-report) ;;
       resident6)
         [[ "$chunk" == 1024 ]] || { echo 'resident6 requires PREFILL_CHUNK=1024' >&2; exit 2; }
         context=131072 capacity=131200 requests=1 states=8 ;;
@@ -41,7 +47,7 @@ args=( -m sglang.launch_server --model-path /weights --trust-remote-code
        --context-length "$context" --max-total-tokens "$capacity" --max-running-requests "$requests"
        --max-mamba-cache-size "$states" --chunked-prefill-size "$chunk" --max-prefill-tokens "$chunk"
        --cuda-graph-max-bs-decode 1 --enable-cudagraph-gc --disable-prefill-cuda-graph
-       --disable-radix-cache --disable-custom-all-reduce --weight-loader-drop-cache-after-load
+       "${cache_flags[@]}" --disable-custom-all-reduce --weight-loader-drop-cache-after-load
        --moe-runner-backend marlin --dsa-decode-backend triton --dsa-prefill-backend triton
        --kv-cache-dtype fp8_e4m3 --speculative-algorithm DSPARK
        --speculative-draft-model-path /draft --speculative-num-draft-tokens 8

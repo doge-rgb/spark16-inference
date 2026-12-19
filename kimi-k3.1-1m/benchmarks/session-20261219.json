@@ -1,0 +1,426 @@
+{
+  "date_utc": "2026-12-19",
+  "series": "partitioned deployment",
+  "manifest": "manifest.json",
+  "target": {
+    "id": "Blackfrost-Research/Kimi-K3.1-Pro-DERISKED-v2",
+    "commit": "85018f0b8b8724ae033e283a58e4562b7b6e2584"
+  },
+  "draft": {
+    "id": "Inferact/Kimi-K3.1-Pro-DSpark",
+    "commit": "50f5a10c9385fb9a225c534dda8f7a1f5ae87110"
+  },
+  "container": "lmsysorg/sglang@sha256:56e4024e21c35266192fd4c3313f39960156fcee1bee6aa8aab293e65131d838",
+  "sglang_commit": "a8ac86595c72cdd2f340a986020bdad69a06b65e",
+  "hardware": {
+    "accelerators": 16,
+    "device": "NVIDIA GB10",
+    "switch_groups": 2,
+    "direct_pairs": 7
+  },
+  "serving": {
+    "tp": 16,
+    "ep": 2,
+    "pp": 1,
+    "active_request_limit": 1,
+    "chunk": 1024,
+    "state_slots": 8,
+    "kv": "FP8",
+    "experts": "Marlin MXFP4",
+    "draft_positions": 7,
+    "verify_positions": 8,
+    "seed": 31,
+    "temperature": 0
+  },
+  "builds": {
+    "C2S": {
+      "runtime_sha256": "9ba9d29e64e37aaad192745741da627e09583513dd9116e03bb7de6e6f67a343",
+      "context": 1048576,
+      "pool": 1048704,
+      "attention": "joined",
+      "change": "three-sample prefill pacing"
+    },
+    "C2R": {
+      "runtime_sha256": "fc1d451ed8e896b514e449aa001c573063ce25d2bb44d3a55c006971994af5c7",
+      "context": 1048576,
+      "pool": 1048704,
+      "attention": "joined",
+      "change": "scoped revisions, grammar readiness over fabric, prefill pacing"
+    },
+    "C1": {
+      "runtime_sha256": "d5f4b0559ab1734e87a6132c52a1d23152fd8c2b230f1b493c4ef777b151d45a",
+      "context": 1048576,
+      "pool": 1048704,
+      "attention": "joined",
+      "change": "strict prompt extension"
+    },
+    "D4": {
+      "runtime_sha256": "0348cd0720e4577c8827dad6ad88504143eaa6a38ff879db6caf6a7c25a54b54",
+      "context": 131072,
+      "pool": 131200,
+      "attention": "resident6",
+      "change": "128K reference, local heads"
+    }
+  },
+  "streams": {
+    "source": "streams-20261219.csv",
+    "reasoning": "medium",
+    "ranks_per_request": 16,
+    "clock": "before HTTP connect through SSE DONE",
+    "first": "first nonempty reasoning or visible delta",
+    "text": "first visible delta",
+    "quality": "independent task checks",
+    "repetitions": 1
+  },
+  "tools": {
+    "boundary": "CLI process launch to exit",
+    "reasoning": "medium",
+    "ranks_per_turn": 16,
+    "checks": [
+      {
+        "build": "C2S",
+        "arm": "edit",
+        "client": "OpenCode",
+        "version": "2.5.1",
+        "client_context": 1048576,
+        "input": [
+          4792,
+          5039
+        ],
+        "restored": [
+          0,
+          4736
+        ],
+        "read_count": 1,
+        "first_text_s": 20.502831,
+        "exit_s": 20.511351,
+        "quality": "pass"
+      },
+      {
+        "build": "C2S",
+        "arm": "edit",
+        "client": "Claude Code",
+        "version": "2.1.345",
+        "startup_check": true,
+        "input": [
+          2414,
+          2566,
+          2706,
+          2845
+        ],
+        "restored": [
+          0,
+          2368,
+          2560,
+          2688
+        ],
+        "read_count": 3,
+        "first_thought_s": 8.059309,
+        "read_requests_s": [
+          13.479339,
+          18.816076,
+          24.041114
+        ],
+        "first_text_s": 25.290396,
+        "result_s": 25.678989,
+        "exit_s": 26.085101,
+        "quality": "pass"
+      },
+      {
+        "build": "C2S",
+        "arm": "edit",
+        "client": "OpenCode",
+        "version": "2.5.1",
+        "client_context": 131072,
+        "input": [
+          4790,
+          5037
+        ],
+        "restored": [
+          0,
+          4736
+        ],
+        "read_count": 1,
+        "first_text_s": 20.259222,
+        "exit_s": 20.271034,
+        "quality": "pass"
+      },
+      {
+        "build": "C2S",
+        "arm": "edit",
+        "client": "Claude Code",
+        "version": "2.1.345",
+        "startup_check": false,
+        "input": [
+          2414,
+          2565,
+          2705,
+          2848
+        ],
+        "restored": [
+          0,
+          2368,
+          2560,
+          2688
+        ],
+        "read_count": 3,
+        "first_thought_s": 6.90478,
+        "result_s": 24.731837,
+        "exit_s": 25.215593,
+        "quality": "pass"
+      },
+      {
+        "build": "D4",
+        "arm": "strict",
+        "client": "OpenCode",
+        "version": "2.5.1",
+        "client_context": 131072,
+        "input": [
+          4794,
+          4952
+        ],
+        "restored": [
+          0,
+          4736
+        ],
+        "read_count": 1,
+        "first_text_s": 15.061273,
+        "exit_s": 15.076856,
+        "quality": "pass"
+      },
+      {
+        "build": "D4",
+        "arm": "strict",
+        "client": "Claude Code",
+        "version": "2.1.345",
+        "startup_check": true,
+        "input": [
+          2414,
+          2565,
+          2705,
+          2844
+        ],
+        "restored": [
+          0,
+          2368,
+          2560,
+          2688
+        ],
+        "read_count": 3,
+        "first_thought_s": 7.242056,
+        "result_s": 23.140438,
+        "exit_s": 23.483169,
+        "quality": "pass"
+      }
+    ]
+  },
+  "coding": {
+    "client": "OpenCode 2.5.1",
+    "reasoning": "none",
+    "client_context": 131072,
+    "template_positions": [
+      8192,
+      128
+    ],
+    "boundary": "second process launch to exit, one read and two model calls",
+    "workload": "file read then coding, visible answer only",
+    "repetitions": 1,
+    "runs": [
+      {
+        "build": "C2S",
+        "arm": "edit",
+        "prime_s": 29.631276,
+        "visible": 419,
+        "exit_s": 16.676596,
+        "visible_tps": 25.12503,
+        "quality": "pass"
+      },
+      {
+        "build": "C2R",
+        "arm": "edit",
+        "prime_s": 29.515028,
+        "visible": 360,
+        "exit_s": 13.83664,
+        "visible_tps": 26.01788,
+        "quality": "pass"
+      },
+      {
+        "build": "D4",
+        "arm": "strict",
+        "prime_s": 25.018122,
+        "visible": 419,
+        "exit_s": 15.446164,
+        "visible_tps": 27.12648,
+        "quality": "pass"
+      }
+    ]
+  },
+  "comparison": {
+    "build": "C2S",
+    "input": 8192,
+    "order": [
+      "strict",
+      "edit"
+    ],
+    "sequence": [
+      "prime",
+      "append",
+      "replace"
+    ],
+    "same_visible": [
+      true,
+      true,
+      true
+    ],
+    "same_committed_ids": [
+      true,
+      true,
+      false
+    ],
+    "replace_first_ratio": 7.643757,
+    "replace_text_ratio": 3.986735,
+    "replace_done_ratio": 3.642446,
+    "three_turn_ratio": 1.599706,
+    "paired_decode_ratio": null
+  },
+  "verification": {
+    "build": "C2S",
+    "arm": "edit",
+    "input": 8192,
+    "case": "replace",
+    "rank": 0,
+    "rounds": 27,
+    "accepted_drafts": 87,
+    "decode_positions_after_first": 114,
+    "p50_ms": {
+      "step": 131.28387,
+      "draft": 9.08182,
+      "target": 120.67523,
+      "commit": 0.30413
+    }
+  },
+  "interrupted": [
+    {
+      "build": "C2S",
+      "arm": "edit",
+      "case": "prime",
+      "input": 1045504,
+      "budget": 1024,
+      "last_scheduled": 421888,
+      "reason": "requested stop",
+      "status": "partial",
+      "first_s": null,
+      "decode_tps": null,
+      "quality": "not measured"
+    },
+    {
+      "build": "C2S",
+      "arm": "edit",
+      "case": "prime",
+      "input": 1045504,
+      "budget": 1024,
+      "last_scheduled": 538624,
+      "reason": "rank connectivity lost",
+      "status": "partial",
+      "first_s": null,
+      "decode_tps": null,
+      "quality": "not measured"
+    },
+    {
+      "build": "C2S",
+      "arm": "strict",
+      "case": "replace",
+      "input": 129024,
+      "budget": 2048,
+      "last_scheduled": null,
+      "reason": "rank connectivity lost",
+      "status": "partial",
+      "first_s": null,
+      "decode_tps": null,
+      "quality": "not measured"
+    },
+    {
+      "build": "C2R",
+      "arm": "strict",
+      "case": "prime",
+      "input": 128000,
+      "budget": 1024,
+      "last_scheduled": 88064,
+      "reason": "thermal guard",
+      "status": "partial",
+      "first_s": null,
+      "decode_tps": null,
+      "quality": "not measured"
+    }
+  ],
+  "observed_prefill": {
+    "build": "C2S",
+    "arm": "edit",
+    "reasoning": "medium",
+    "input": 1045504,
+    "status": "partial",
+    "clock": "between scheduled chunk starts, excludes first launch",
+    "launches": 412,
+    "rdma_unit": "decimal GB/s sent across all active endpoints",
+    "device_unit": "mean per accelerator in percent",
+    "windows": [
+      {
+        "start": 1024,
+        "end": 132096,
+        "s": 395.8026,
+        "positions_s": 331.155,
+        "switched": 65.5728,
+        "direct": 2.483,
+        "nonstore_management_tcp_Bps": 1915.92,
+        "sm": 27.797,
+        "tensor": 4.913,
+        "samples_min": 77,
+        "samples_max": 78
+      },
+      {
+        "start": 132096,
+        "end": 263168,
+        "s": 419.4185,
+        "positions_s": 312.509,
+        "switched": 61.8105,
+        "direct": 2.34,
+        "nonstore_management_tcp_Bps": 1915.29,
+        "sm": 27.018,
+        "tensor": 4.804,
+        "samples_min": 82,
+        "samples_max": 83
+      },
+      {
+        "start": 263168,
+        "end": 394240,
+        "s": 460.0392,
+        "positions_s": 284.915,
+        "switched": 56.3739,
+        "direct": 2.1341,
+        "nonstore_management_tcp_Bps": 1914.91,
+        "sm": 25.81,
+        "tensor": 4.705,
+        "samples_min": 90,
+        "samples_max": 91
+      },
+      {
+        "start": 394240,
+        "end": 421888,
+        "s": 96.5284,
+        "positions_s": 286.423,
+        "switched": 53.8832,
+        "direct": 2.0406,
+        "nonstore_management_tcp_Bps": 1913.18,
+        "sm": 22.892,
+        "tensor": 4.165,
+        "samples_min": 17,
+        "samples_max": 18
+      }
+    ]
+  },
+  "portable": {
+    "gpu_start": "not measured",
+    "throughput": "not measured",
+    "quality": "not measured"
+  }
+}

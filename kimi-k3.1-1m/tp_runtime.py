@@ -150,7 +150,10 @@ def register():
         from daily_runtime import install
         install(hook)
         return
-    if layout=='joined':
+    if layout=='session':
+        from session_runtime import install
+        install(hook)
+    if layout in ('joined', 'session'):
         from joined_heads import exchange
         owner_cache.exchange=exchange
     elif layout!='separate':

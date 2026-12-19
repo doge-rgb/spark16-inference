@@ -1,5 +1,9 @@
 # Experiment ledger
 
+## 2026-12-19 · 1M single-session deployment
+
+[Full results](../BENCHMARK.md#session-results--2026-12-19) · [Aggregate counters](session-20261219.json) · [Completed streams](streams-20261219.csv). The two real client checks passed. Near-capacity requests remain partial. The 8K edit reduced repeated prefill work. No matched decode acceleration was established.
+
 ## 2026-12-18 · D4 with reasoning enabled · partial
 
 The [same partitioned build and model pins](daily-d4-20261217.json)

@@ -4,6 +4,40 @@ Measurements describe the 16-GPU deployment in the [manifest](benchmarks/manifes
 
 [Isolated attention and indexer timings](benchmarks/components.md) describe synthetic tests separately.
 
+## Session results · 2026-12-19
+
+[Build hashes, exact checkpoint and image pins, client timings and interruptions](benchmarks/session-20261219.json) · [31 completed streams including quality failures](benchmarks/streams-20261219.csv)
+
+C2S used 16 GB10 GPUs, TP16, EP2, PP1, DSpark 7+1, FP8 KV, MXFP4 experts, one request and a 1,048,576-position window. These observations belong to the partitioned deployment. The portable code has no measured GPU result.
+
+| Real CLI, medium reasoning | Read calls | Model calls | Launch to exit | Answer |
+|---|---:|---:|---:|---|
+| OpenCode 2.5.1, corrected 1M client | 1 | 2 | 20.511 s | Pass |
+| Claude Code 2.1.345, including startup check | 3 | 4 | 26.085 s | Pass |
+
+Both used fresh tasks. Claude produced its first reasoning event at 8.059 s. Earlier OpenCode runs inherited a 128K client limit. The separate historical coding replay with reasoning off returned 419 visible tokens in 16.676596 s, or 25.125 visible tokens/s including one read and two model calls. It excludes the initial acknowledgement.
+
+### Interrupted cold inputs
+
+The latest 1,045,504-position primer had a 1,024-position answer budget. The operator ended the run at 421,888 scheduled positions. An earlier attempt lost connectivity at 538,624. Neither produced a first token. The JSON records partial scheduling intervals, aggregate RDMA counters and residual management TCP traffic. Scheduled positions can include work in flight. Full TTFT, decode and quality remain unmeasured. The C2S 129,024-position replacement also lost connectivity. Its preceding warm append took 2.639 s to first delta.
+
+### Editing the last 1,024 positions
+
+One strict sequence followed by one edit-enabled sequence on C2S. Each sent a fresh primer, appended a retrieval question and replaced the last question with a reverse-order retrieval. Both sent full histories, temperature zero, seed 31 and medium reasoning. All three visible answers matched. Times start before HTTP connect and include the entire stream through SSE DONE.
+
+| 8,192-position replacement | Restored | First delta | First visible | DONE | Committed tokens/s after first |
+|---|---:|---:|---:|---:|---:|
+| Edit enabled | 7,168 | 2.384 s | 5.339 s | 5.995 s | 31.57 |
+| Strict append | 0 | 18.224 s | 21.285 s | 21.838 s | 35.70 |
+
+The observed first-delta and whole-turn ratios were 7.64 and 3.64. The three-turn ratio was 1.60. The replacement produced 115 versus 130 committed positions including reasoning. Different token sequences preclude a matched decode speedup. On rank zero the edit arm had a 131.28 ms median step with 120.68 ms median target verification. The medians are independent.
+
+### Reading the CSV
+
+Each row is a single medium request. The first delta was reasoning. Divide committed count minus one by DONE minus first delta for decode. Divide visible count by DONE for effective visible throughput. Visible and reasoning counts use independent tokenization. The prefill timer covers newly computed input on rank zero. Warm rows have a preceding real fill. Cold versus warm ratios do not establish faster decoding.
+
+C2R used earlier pacing. Its long edit passed but the strict control stopped on a thermal guard. C1 used strict extension. Chinese structure, math and code passed, while long prose missed the minimum length. D4 used the earlier 128K layout. Its prose missed the length requirement and its math output violated the strict JSON format. Failed rows retain their timings.
+
 ## D4 · 128K file read and coding · 2026-12-17
 
 [Model, image, runtime and numerical results](benchmarks/daily-d4-20261217.json)
