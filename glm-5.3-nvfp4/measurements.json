@@ -1,0 +1,29 @@
+{
+  "date_utc": "2026-12-20",
+  "model": "dealignai/GLM-5.3-UNCENSORED-NVFP4",
+  "revision": "409ddf484d16cb7b13d390e8b30942890164d5af",
+  "sglang_revision": "a8ac86595c72cdd2f340a986020bdad69a06b65e",
+  "images": [
+    "sha256:16bef2335490765c8666db23403d7d588c4425ab1bd6993e6a31e662e57ccc9b",
+    "sha256:81c72045a57882e15b0117138b60c453f090e8c6ee67434732d701d27c84acba"
+  ],
+  "context": 1048576,
+  "workload": {"input_per_request": 8192, "output_per_request": 256, "temperature": 0, "reasoning": "high", "cache": "cold", "seed": 41},
+  "common": {"tp": 16, "pp": 1, "chunk": 1024, "slots": 16, "kv": "fp8_e4m3", "pool_extra": 4096},
+  "profiles": {
+    "R78": {"ep": 8, "mtp_steps": 3, "runtime_sha256": "0769d5a828e4472c8a108d0feab68de281f6c6d013cc4fd2bbb156b43328c48f"},
+    "R75": {"ep": 16, "mtp_steps": 3, "runtime_sha256": "97dafa04dcf0a2bad8eecf7dd4e1b8a1cc1e5a60e710bd593854b7b9e23a34ae"},
+    "R3": {"ep": 16, "mtp_steps": 0, "runtime_sha256": "144ef5860ada2890afb1f12105780afbf0c7dc10cce4a9fab5d2259fb04961b9"}
+  },
+  "columns": ["profile","clients","prefill_total_tps","mean_input_over_ttft","mean_ttft_s","last_ttft_s","overlap_tps","overlap_per_stream_tps","mean_stream_tps","longest_gap_s","end_to_end_tps"],
+  "runs": [
+    ["R78",8,618.5913,207.4805,60.2620,105.9831,140.8122,17.6015,6.3839,92.5081,16.8895],
+    ["R78",4,723.7844,359.3671,28.9132,45.3724,98.6653,24.6663,12.6934,32.9877,18.3512],
+    ["R78",1,1015.5358,1010.5939,8.1061,8.1061,40.1878,40.1878,40.1878,0.0901,17.7145],
+    ["R75",8,680.7810,241.1302,53.5594,96.4667,128.5348,16.0668,6.4253,85.2668,18.0274],
+    ["R75",4,885.2299,478.0539,23.0025,37.1369,88.1127,22.0282,12.2852,28.4447,20.9354],
+    ["R75",1,1183.7947,1171.5298,6.9926,6.9926,36.1280,36.1280,36.1280,0.1102,18.2192],
+    ["R3",1,893.7325,889.1993,9.2128,9.2128,15.5209,15.5209,15.5209,0.1841,9.9834]
+  ],
+  "long_run": {"profile": "R75", "status": "partial", "requested_input": 1048316, "output_cap": 256, "reserved": 4, "last_observed_prefill": 589824, "cause": "thermal headroom guard", "decode_tps": null}
+}
