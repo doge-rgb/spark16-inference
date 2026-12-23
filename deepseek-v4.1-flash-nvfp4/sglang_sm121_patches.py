@@ -2,56 +2,122 @@
 
 Highlights the host-independent framework fixes and kernel optimizations applied at runtime:
   1. SM120/SM121 FlashInfer Sparse-MLA `TP=16` (`num_heads = 4`) unlock:
-     - Query `(num_heads, 1) in _DECODE_DSV4_DISPATCH` instead of iterating dedicated head
-       specializations, eliminating 64-head padding across all 40 backbone + 3 DSpark layers.
-     - Bypass `_split_kv_pages_to_64` when FlashInfer derives `page_block_size = 256` directly
-       from 16-byte-aligned NHD footer-scale KV metadata (`10.64x-11.81x` faster verify).
+     - Query FlashInfer's public `supported_sparse_mla_sm120_configs()` API (`supports_decode`
+       and `page_block_size_is_runtime`) instead of private dispatch tables, eliminating 64-head
+       padding across all 40 backbone + 3 DSpark layers.
+     - Bypass `_split_kv_pages_to_64` when FlashInfer supports runtime footer page sizes on
+       16-byte-aligned `page_size = 256` NHD KV pages (`bitwise_eq=True`).
      - Zero-pad `0 < num_heads < 8` -> `8` heads in `_flash_mla_sm120_prefill` and slice back.
-     - Allocate Split-K `mid_out`/`mid_lse` with `_decode_scratch_heads(H) = 16` and cache per
-       CUDA stream via an LRU `OrderedDict`.
+     - Allocate Split-K `mid_out`/`mid_lse` with `_decode_scratch_heads(H) = 16` via a per-stream
+       grow-only high-water buffer in `get_resources().buffers` (`~10 MiB` max, released on
+       `reset_context()`).
   2. `DenseBlocksBackend` (`v41_indexer/dense_blocks.py`) `TP=16` query-row sharding
-     (`inputs.row_shard`) + `fast_block_topk=True` (`280.7x` publish speedup on GB10).
+     (`inputs.row_shard`) + `fast_block_topk=True` unified across sharded/unsharded paths.
   3. Zero-copy in-place 8-lane hierarchical prefill AllReduce (`ReduceScatter -> Direct AllReduce
      -> AllGather`) + K-sharded `[1024, 2048]` `wo_a` prefill `ReduceScatter` (`4x` fewer bytes).
   4. Block-32 E8M0 shared-expert zero-padding (`2304 -> 2560`) enabling full `TP=16` sharding.
 """
 from __future__ import annotations
 
-from collections import OrderedDict
 import functools
 from typing import Any
 
 
 def patch_flash_mla_sm120(module: Any) -> None:
-    def decode_supports_num_heads(num_heads: int, num_tokens: int) -> bool:
+    @functools.lru_cache(maxsize=1)
+    def dsv4_decode_config():
         try:
-            from flashinfer.mla._sparse_mla_sm120 import (
-                _DECODE_DSV4_DISPATCH,
-                _DECODE_MAX_TOKENS,
-            )
+            from flashinfer.mla import supported_sparse_mla_sm120_configs
         except (AttributeError, ImportError):
+            return None
+        try:
+            return supported_sparse_mla_sm120_configs().get("dsv4")
+        except Exception:
+            return None
+
+    def decode_supports_num_heads(num_heads: int, num_tokens: int) -> bool:
+        if num_tokens <= 0 or num_heads <= 0:
             return False
-        return 0 < int(num_tokens) <= int(_DECODE_MAX_TOKENS) and (
-            (int(num_heads), 1) in _DECODE_DSV4_DISPATCH
+        cfg = dsv4_decode_config()
+        if cfg is None:
+            return False
+        return bool(
+            cfg.supports_decode(
+                num_heads=int(num_heads),
+                topk=int(cfg.min_topk),
+                num_tokens=int(num_tokens),
+            )
         )
 
-    module.flashinfer_dsv4_decode_supports_num_heads = decode_supports_num_heads
-    scratch_cache: "OrderedDict[tuple, tuple]" = OrderedDict()
+    def supports_pbs(page_block_size: int) -> bool:
+        if page_block_size == module._PBS_DST:
+            return True
+        cfg = dsv4_decode_config()
+        if cfg is None or page_block_size <= 0:
+            return False
+        if getattr(cfg, "page_block_size_is_runtime", False):
+            return True
+        page_sizes = getattr(cfg, "page_block_sizes", frozenset()) or frozenset(
+            {getattr(cfg, "page_block_size", module._PBS_DST)}
+        )
+        return page_block_size in page_sizes
 
-    def supports_native_pbs(sm120_mod: Any, kv_u8: Any) -> bool:
-        return (
-            hasattr(sm120_mod, "_packed_kv_page_block_size")
+    def prepare_kv_cache(k_cache: Any, idx: Any) -> Any:
+        import torch
+
+        kv_u8 = k_cache.view(torch.uint8) if k_cache.dtype != torch.uint8 else k_cache
+        src_pbs = k_cache.shape[1] if k_cache.ndim >= 3 else module._PBS_SRC
+        can_native = src_pbs == module._PBS_DST or (
+            supports_pbs(src_pbs)
             and kv_u8.ndim in (3, 4)
             and (kv_u8.data_ptr() % 16 == 0)
             and (kv_u8.stride(0) % 16 == 0)
         )
+        if can_native:
+            return kv_u8
+        return module._split_kv_pages_to_64(kv_u8, src_pbs, touched_indices=idx)
+
+    def get_splitk_scratch(num_tokens: int, scratch_heads: int, num_splits: int, head_dim_v: int, dev: Any):
+        import torch
+
+        out_shape = (num_tokens, scratch_heads, num_splits, head_dim_v)
+        lse_shape = (num_tokens, scratch_heads, num_splits)
+        if dev.type != "cuda" or torch.cuda.is_current_stream_capturing():
+            return (
+                torch.empty(out_shape, dtype=torch.bfloat16, device=dev),
+                torch.empty(lse_shape, dtype=torch.float32, device=dev),
+            )
+        from sglang.srt.runtime_context import get_resources
+
+        buffers = get_resources().buffers
+        stream_id = torch.cuda.current_stream(dev).cuda_stream
+        out_elems = num_tokens * scratch_heads * num_splits * head_dim_v
+        lse_elems = num_tokens * scratch_heads * num_splits
+        out_key = f"flash_mla_sm120_mid_out:{dev}:{stream_id}"
+        lse_key = f"flash_mla_sm120_mid_lse:{dev}:{stream_id}"
+
+        out_buf = buffers.get(out_key)
+        if out_buf is None or out_buf.numel() < out_elems:
+            with torch.inference_mode(False):
+                out_buf = torch.empty(out_elems, dtype=torch.bfloat16, device=dev)
+            buffers[out_key] = out_buf
+
+        lse_buf = buffers.get(lse_key)
+        if lse_buf is None or lse_buf.numel() < lse_elems:
+            with torch.inference_mode(False):
+                lse_buf = torch.empty(lse_elems, dtype=torch.float32, device=dev)
+            buffers[lse_key] = lse_buf
+
+        return out_buf[:out_elems].view(out_shape), lse_buf[:lse_elems].view(lse_shape)
+
+    module.flashinfer_dsv4_decode_supports_num_heads = decode_supports_num_heads
 
     def padded_prefill(
         q, k_cache, indices, topk_length, attn_sink, head_dim_v,
         softmax_scale, extra_k_cache, extra_indices, extra_topk_length,
     ):
         import torch
-        import flashinfer.mla._sparse_mla_sm120 as sm120_mod
+        from flashinfer.mla._sparse_mla_sm120 import _sparse_mla_sm120_paged_attention
 
         q2 = q.squeeze(1) if q.ndim == 4 else q
         num_tokens, num_heads, head_dim_qk = q2.shape
@@ -64,14 +130,8 @@ def patch_flash_mla_sm120(module: Any) -> None:
                 sink_run[:num_heads].copy_(attn_sink[:num_heads])
 
         run_heads = q_run.shape[1]
-        kv_u8 = k_cache.view(torch.uint8) if k_cache.dtype != torch.uint8 else k_cache
-        src_pbs = k_cache.shape[1] if k_cache.ndim >= 3 else module._PBS_SRC
         idx = indices.squeeze(1) if indices.dim() == 3 else indices
-        kv_in = (
-            kv_u8
-            if src_pbs == module._PBS_DST or supports_native_pbs(sm120_mod, kv_u8)
-            else module._split_kv_pages_to_64(kv_u8, src_pbs, touched_indices=idx)
-        )
+        kv_in = prepare_kv_cache(k_cache, idx)
         extra_kv_u8 = (
             extra_k_cache.view(torch.uint8)
             if extra_k_cache is not None and extra_k_cache.dtype != torch.uint8
@@ -84,7 +144,7 @@ def patch_flash_mla_sm120(module: Any) -> None:
         )
         output = q_run.new_empty((num_tokens, run_heads, head_dim_v), dtype=torch.bfloat16)
         out_lse = torch.empty((num_tokens, run_heads), dtype=torch.float32, device=q_run.device)
-        sm120_mod._sparse_mla_sm120_paged_attention(
+        _sparse_mla_sm120_paged_attention(
             q_run, kv_in, idx, output, out_lse, softmax_scale,
             topk_length=topk_length, attn_sink=sink_run,
             extra_kv_cache=extra_kv_u8, extra_indices=extra_idx,
@@ -104,13 +164,7 @@ def patch_flash_mla_sm120(module: Any) -> None:
         B, _, H, _ = q.shape
         dev = q.device
         idx = indices.squeeze(1) if indices.dim() == 3 else indices
-        kv_u8 = k_cache.view(torch.uint8) if k_cache.dtype != torch.uint8 else k_cache
-        src_pbs = k_cache.shape[1] if k_cache.ndim >= 3 else module._PBS_SRC
-        kv_in = (
-            kv_u8
-            if src_pbs == module._PBS_DST or supports_native_pbs(sm120_mod, kv_u8)
-            else module._split_kv_pages_to_64(kv_u8, src_pbs, touched_indices=idx)
-        )
+        kv_in = prepare_kv_cache(k_cache, idx)
         extra_kv = (
             extra_k_cache.view(torch.uint8)
             if extra_k_cache is not None and extra_k_cache.dtype != torch.uint8
@@ -128,24 +182,9 @@ def patch_flash_mla_sm120(module: Any) -> None:
             topk = idx.shape[-1]
             extra_topk = extra_idx.shape[-1] if extra_idx is not None else 0
             num_splits = (topk + 63) // 64 + ((extra_topk + 63) // 64 if extra_topk > 0 else 0)
-            scratch_h = int(sm120_mod._decode_scratch_heads(H))
-            if torch.cuda.is_current_stream_capturing():
-                mid_out = torch.empty(B, scratch_h, num_splits, head_dim_v, dtype=torch.bfloat16, device=dev)
-                mid_lse = torch.empty(B, scratch_h, num_splits, dtype=torch.float32, device=dev)
-            else:
-                skey = (dev, torch.cuda.current_stream(dev).cuda_stream, B, scratch_h, num_splits, head_dim_v)
-                pair = scratch_cache.get(skey)
-                if pair is None:
-                    pair = (
-                        torch.empty(B, scratch_h, num_splits, head_dim_v, dtype=torch.bfloat16, device=dev),
-                        torch.empty(B, scratch_h, num_splits, dtype=torch.float32, device=dev),
-                    )
-                    if len(scratch_cache) >= 64:
-                        scratch_cache.popitem(last=False)
-                    scratch_cache[skey] = pair
-                else:
-                    scratch_cache.move_to_end(skey)
-                mid_out, mid_lse = pair
+            scratch_fn = getattr(sm120_mod, "_decode_scratch_heads", None)
+            scratch_h = int(scratch_fn(H)) if callable(scratch_fn) else (8 if H == 8 else ((int(H) + 15) // 16) * 16)
+            mid_out, mid_lse = get_splitk_scratch(B, scratch_h, num_splits, head_dim_v, dev)
         else:
             mid_out, mid_lse = None, None
 
@@ -172,38 +211,41 @@ def patch_v41_dense_blocks(module: Any) -> None:
         data = module.get_deep_gemm_prefill_data(inputs)
         if data is None:
             return None
-        use_fast = self.block_size == module.CANDIDATE_BLOCK_SIZE
+        use_fast = bool(
+            (getattr(self, "use_deep_gemm_consume", False) or getattr(self, "use_sm90_deep_gemm_consume", False))
+            and self.block_size == module.CANDIDATE_BLOCK_SIZE
+        )
         shard = inputs.row_shard
         topk = inputs.indexer.index_topk
+        local_slice = slice(None) if shard is None else shard.local_rows(data.num_rows)
+        local_data = data if shard is None else data.narrow(local_slice)
         kw = {"selector": self.selector} if hasattr(self, "selector") else {}
-        if shard is None:
-            kv = self.token_to_kv_pool.get_low_ratio_index_k_fp4(inputs.layer_id, data.k_slots)
-            selected, blocks = module._publish_prefill_blocks(
-                data=data, kv=kv, topk=topk, topk_blocks=self.topk_blocks,
-                block_size=self.block_size, fast_block_topk=use_fast, **kw,
-            )
-            data.write_selection(selected, inputs)
-            return module.BlockIds(blocks=blocks, rows_per_request=data.rows_per_request)
 
-        num_rows = data.num_rows
-        per = shard.rows_per_rank(num_rows)
-        width = min(self.topk_blocks, -(-max(data.lens_per_request, default=0) // self.block_size))
-        local_pack = data.request_starts.new_full((per, topk + width), -1, dtype=torch.int32)
-        local_slice = shard.local_rows(num_rows)
-        local_data = data.narrow(local_slice)
+        sel_sub, blk_sub = None, None
         if local_data.num_rows > 0:
             kv = self.token_to_kv_pool.get_low_ratio_index_k_fp4(inputs.layer_id, data.k_slots)
             sel_sub, blk_sub = module._publish_prefill_blocks(
                 data=local_data, kv=kv, topk=topk, topk_blocks=self.topk_blocks,
                 block_size=self.block_size, fast_block_topk=use_fast, **kw,
             )
-            n_loc = local_data.num_rows
-            local_pack[:n_loc, :topk].copy_(sel_sub)
-            if width > 0:
-                local_pack[:n_loc, topk:].copy_(blk_sub)
-        gathered = shard.gather(local_pack, num_rows)
-        data.write_selection(gathered[:, :topk], inputs)
-        return module.BlockIds(blocks=gathered[:, topk:].contiguous(), rows_per_request=data.rows_per_request)
+
+        if shard is None:
+            assert sel_sub is not None and blk_sub is not None
+            selected, blocks = sel_sub, blk_sub
+        else:
+            per = shard.rows_per_rank(data.num_rows)
+            width = min(self.topk_blocks, -(-max(data.lens_per_request, default=0) // self.block_size))
+            local_pack = data.request_starts.new_full((per, topk + width), -1, dtype=torch.int32)
+            if sel_sub is not None and blk_sub is not None:
+                n_loc = local_data.num_rows
+                local_pack[:n_loc, :topk].copy_(sel_sub)
+                if width > 0:
+                    local_pack[:n_loc, topk:].copy_(blk_sub)
+            gathered = shard.gather(local_pack, data.num_rows)
+            selected, blocks = gathered[:, :topk], gathered[:, topk:].contiguous()
+
+        data.write_selection(selected, inputs)
+        return module.BlockIds(blocks=blocks, rows_per_request=data.rows_per_request)
 
     def sharded_consume(self, inputs, published) -> None:
         import torch
@@ -215,29 +257,29 @@ def patch_v41_dense_blocks(module: Any) -> None:
         assert published is not None
         shard = inputs.row_shard
         topk = inputs.indexer.index_topk
+        local_slice = slice(None) if shard is None else shard.local_rows(data.num_rows)
+        local_data = data if shard is None else data.narrow(local_slice)
         kw = {"topk_op": self.selector.dense} if hasattr(self, "selector") else {}
-        if shard is None:
-            kv = self.token_to_kv_pool.get_low_ratio_index_k_fp4(inputs.layer_id, data.k_slots)
-            selected = module._consume_prefill_blocks(
-                data=data, kv=kv, topk=topk, blocks=published.blocks,
-                block_size=self.block_size, **kw,
-            )
-            data.write_selection(selected, inputs)
-            return
 
-        num_rows = data.num_rows
-        per = shard.rows_per_rank(num_rows)
-        local_sel = data.request_starts.new_full((per, topk), -1, dtype=torch.int32)
-        local_slice = shard.local_rows(num_rows)
-        local_data = data.narrow(local_slice)
+        sel_sub = None
         if local_data.num_rows > 0:
             kv = self.token_to_kv_pool.get_low_ratio_index_k_fp4(inputs.layer_id, data.k_slots)
             sel_sub = module._consume_prefill_blocks(
                 data=local_data, kv=kv, topk=topk,
                 blocks=published.blocks[local_slice], block_size=self.block_size, **kw,
             )
-            local_sel[: local_data.num_rows].copy_(sel_sub)
-        data.write_selection(shard.gather(local_sel, num_rows), inputs)
+
+        if shard is None:
+            assert sel_sub is not None
+            selected = sel_sub
+        else:
+            per = shard.rows_per_rank(data.num_rows)
+            local_sel = data.request_starts.new_full((per, topk), -1, dtype=torch.int32)
+            if sel_sub is not None:
+                local_sel[: local_data.num_rows].copy_(sel_sub)
+            selected = shard.gather(local_sel, data.num_rows)
+
+        data.write_selection(selected, inputs)
 
     cls._deep_gemm_publish_prefill = sharded_publish
     cls._deep_gemm_consume_prefill = sharded_consume
