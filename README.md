@@ -1,13 +1,26 @@
 # Inference on NVIDIA GB10
 
-The 2026-12-23 DeepSeek V4.1 Flash 1214 results use two groups of eight GB10 systems (each with a 200 GbE switch) connected by all **eight** direct 200 GbE cross-island links. Earlier 2026-12-20 GLM NVFP4 and Kimi runs used seven direct links, and the archived GLM FP8 recipe used eight GPUs on one switch.
+The 2026-12-24 Kimi K3.1 Pro MXFP4 and 2026-12-23 DeepSeek V4.1 Flash 1214 results use two groups of eight GB10 systems (each with a 200 GbE switch) connected by all **eight** direct 200 GbE cross-island links. Earlier 2026-12-20 GLM NVFP4 and 2026-12-19 Kimi runs used seven direct links, and the archived GLM FP8 recipe used eight GPUs on one switch.
 
 | Model | Layout | Setup | Measurements |
 |---|---|---|---|
+| Kimi K3.1 Pro DERISKED v2 MXFP4 · 2.7T | 16 GPUs · TP16 · EP8 · PP1 · DSpark8 · 1M KV allocated (`8K–65K` verified) | [Architecture & code](kimi-k3.1-pro-mxfp4/README.md) · [Planner](kimi-k3.1-pro-mxfp4/layout_planner.py) · [RoCEv2 collectives](kimi-k3.1-pro-mxfp4/exchange.cu) | [Measurements](kimi-k3.1-pro-mxfp4/BENCHMARK.md) |
 | DeepSeek V4.1 Flash 1214 UNCENSORED NVFP4 | 16 GPUs · TP16 · EP8 · PP1 · DSpark6 + SAM · 1M verified | [Architecture & code](deepseek-v4.1-flash-nvfp4/README.md) · [Planner](deepseek-v4.1-flash-nvfp4/layout_planner.py) · [RoCEv2 collectives](deepseek-v4.1-flash-nvfp4/exchange.cu) | [Measurements](deepseek-v4.1-flash-nvfp4/BENCHMARK.md) |
 | GLM 5.3 UNCENSORED NVFP4 · 753B | 16 GPUs · TP16 · EP8 · PP1 · MTP3 · 1M configured | [Expert layout](glm-5.3-nvfp4/README.md) · [Planner](glm-5.3-nvfp4/expert_layout.py) | [Measurements](glm-5.3-nvfp4/BENCHMARK.md) |
-| Kimi K3.1 Pro DERISKED v2 | 16 GPUs · TP16 · EP2 · PP1 · DSpark · 128K daily / 1M capacity | [Runbook](kimi-k3.1-1m/README.md) · [Wiring diagram](kimi-k3.1-1m/docs/wiring.svg) · [Rank placement](kimi-k3.1-1m/docs/layout.md) | [Single-stream results and GPU activity](kimi-k3.1-1m/BENCHMARK.md) |
+| Kimi K3.1 Pro DERISKED v2 (7-link legacy) | 16 GPUs · TP16 · EP2 · PP1 · DSpark · 128K daily / 1M capacity | [Runbook](kimi-k3.1-1m/README.md) · [Wiring diagram](kimi-k3.1-1m/docs/wiring.svg) · [Rank placement](kimi-k3.1-1m/docs/layout.md) | [Single-stream results and GPU activity](kimi-k3.1-1m/BENCHMARK.md) |
 | GLM 5.3 DERISKED RED FP8 | 8 GPUs · TP8 · DFlash2 | [Runbook](glm-5.3-fp8/README.md) · [Planner](glm-5.3-fp8/topology.py) | [Benchmarks](glm-5.3-fp8/BENCHMARK.md) |
+
+## Kimi K3.1 Pro DERISKED v2 MXFP4 · 2026-12-24
+
+[The 8-lane `TP16 · EP8` SM121 deployment](kimi-k3.1-pro-mxfp4/BENCHMARK.md) of the 93-layer (24 Sparse-MLA + 69 KDA, 896 routed MXFP4 experts) `Kimi-K3.1-Pro-DERISKED-v2` checkpoint with intra-switch 8-GPU `OwnerCache` (`1,049,600` physical KV tokens at `5,200 B/token`), 1-hop `OWNER_GATHER` / `OWNER_SCATTER` and direct-column `AG16` `libibverbs` RC collectives, native SM120/SM121 FlashInfer CUTLASS MXFP8×MXFP4 `ActivationType.Situ` ([`sglang#60993`](https://github.com/sgl-project/sglang/pull/60993)) + SM121 Sparse-MLA ([`sglang#60992`](https://github.com/sgl-project/sglang/pull/60992)), 16-way sharded dense projections, `b12x` KDA prefill, and BF16 greedy `DSpark8` reached **29.91–36.25 committed / 43.29–57.85 visible tokens/s** on single-stream high-reasoning code, math, and needle-retrieval workloads (`4/4` quality gates and `3/3` needles at `8K`, `32K`, and `65K` verified) — **12.1x–21.6x** faster than 15-GPU `PP=15` (`2.68–4.60 tok/s`).
+
+Warm hybrid Mamba+MLA RadixKV caching compressed `65K` TTFT **159.2x** (`100.55 s -> 0.632 s`, **`103,781.14 tok/s` effective prefill — 238.8x faster than historical 16-GPU `65K` TTFT**). At 8 concurrent clients, aggregate completion throughput reached **49.89 committed tokens/s** (**8.14x** over historical `PP=15` and **2.95x** over 16-GPU GLM 5.3 NVFP4 `R78`). Near-1M (`1,032,192` tokens) stopped on one node during the pre-cap run due to an unchunked `1.01 GiB` DSA MQA-logits allocation; the deterministic `256 MiB` budget cap and eager `pynccl` gather fix are included in [`sglang_sm121_patches.py`](kimi-k3.1-pro-mxfp4/sglang_sm121_patches.py).
+
+```bash
+cd kimi-k3.1-pro-mxfp4
+python3 -B layout_planner.py --ep 8 --lanes 8
+python3 -B -m unittest discover -q
+```
 
 ## DeepSeek V4.1 Flash 1214 NVFP4 · 2026-12-23
 
