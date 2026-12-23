@@ -1,12 +1,25 @@
 # Inference on NVIDIA GB10
 
-The 16-GPU GLM NVFP4 and Kimi results use two groups of eight GB10 systems. Each group has a 200 GbE switch. Seven direct links connect the groups. The older GLM FP8 recipe uses eight GPUs on one switch.
+The 2026-12-23 DeepSeek V4.1 Flash 1214 results use two groups of eight GB10 systems (each with a 200 GbE switch) connected by all **eight** direct 200 GbE cross-island links. Earlier 2026-12-20 GLM NVFP4 and Kimi runs used seven direct links, and the archived GLM FP8 recipe used eight GPUs on one switch.
 
 | Model | Layout | Setup | Measurements |
 |---|---|---|---|
+| DeepSeek V4.1 Flash 1214 UNCENSORED NVFP4 | 16 GPUs · TP16 · EP8 · PP1 · DSpark6 + SAM · 1M verified | [Architecture & code](deepseek-v4.1-flash-nvfp4/README.md) · [Planner](deepseek-v4.1-flash-nvfp4/layout_planner.py) · [RoCEv2 collectives](deepseek-v4.1-flash-nvfp4/exchange.cu) | [Measurements](deepseek-v4.1-flash-nvfp4/BENCHMARK.md) |
 | GLM 5.3 UNCENSORED NVFP4 · 753B | 16 GPUs · TP16 · EP8 · PP1 · MTP3 · 1M configured | [Expert layout](glm-5.3-nvfp4/README.md) · [Planner](glm-5.3-nvfp4/expert_layout.py) | [Measurements](glm-5.3-nvfp4/BENCHMARK.md) |
 | Kimi K3.1 Pro DERISKED v2 | 16 GPUs · TP16 · EP2 · PP1 · DSpark · 128K daily / 1M capacity | [Runbook](kimi-k3.1-1m/README.md) · [Wiring diagram](kimi-k3.1-1m/docs/wiring.svg) · [Rank placement](kimi-k3.1-1m/docs/layout.md) | [Single-stream results and GPU activity](kimi-k3.1-1m/BENCHMARK.md) |
 | GLM 5.3 DERISKED RED FP8 | 8 GPUs · TP8 · DFlash2 | [Runbook](glm-5.3-fp8/README.md) · [Planner](glm-5.3-fp8/topology.py) | [Benchmarks](glm-5.3-fp8/BENCHMARK.md) |
+
+## DeepSeek V4.1 Flash 1214 NVFP4 · 2026-12-23
+
+[The 8-lane `TP16 · EP8` SM121 deployment](deepseek-v4.1-flash-nvfp4/BENCHMARK.md) with GPU-resident MXFP4 Engram, `libibverbs` RC collectives (`PAIR_AG16` + fused `c16_pair_wo_a`), native `H=4` / `PBS=256` Sparse-MLA, `TP=16` row-sharded `DenseBlocksBackend`, and FP8 DSpark6 + O(1) circular 6-gram drafting reached **140.59 mean / 156.20 peak committed tokens/s** (`178.74–194.19` visible tokens/s) on single-stream high-reasoning tasks — **9.78x** faster than the 7-link NCCL baseline (`14.37 tok/s`) and **3.50x–3.89x** faster than 16-GPU GLM 5.3 NVFP4 (`40.19 tok/s`).
+
+Full near-1M (`1,032,193` input tokens, high reasoning) completed cold prefill in **247.19 s (`4,175.79 tok/s`)** with **90.46 committed / 105.55 visible tokens/s** decode and all three depth needles verified (`83.95 °C` peak GPU temperature). Warm-prefix 1M TTFT dropped to **1.89 s (`546,296.99 tok/s` effective prefill)**. At 8 concurrent clients, aggregate completion throughput reached **343.54 committed tokens/s** (**20.34x** over GLM 5.3 NVFP4 `R78` at `C=8`).
+
+```bash
+cd deepseek-v4.1-flash-nvfp4
+python3 -B layout_planner.py --ep 8 --lanes 8
+python3 -B -m unittest discover -q
+```
 
 ## GLM 5.3 NVFP4 · 2026-12-20
 
