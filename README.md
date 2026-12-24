@@ -1,14 +1,27 @@
 # Inference on NVIDIA GB10
 
-The 2026-12-24 Kimi K3.1 Pro MXFP4 and 2026-12-23 DeepSeek V4.1 Flash 1214 results use two groups of eight GB10 systems (each with a 200 GbE switch) connected by all **eight** direct 200 GbE cross-island links. Earlier 2026-12-20 GLM NVFP4 and 2026-12-19 Kimi runs used seven direct links, and the archived GLM FP8 recipe used eight GPUs on one switch.
+The 2026-12-24 GLM-5.4-Uncensored MXFP8, 2026-12-24 Kimi K3.1 Pro MXFP4, and 2026-12-23 DeepSeek V4.1 Flash 1214 results use two groups of eight GB10 systems (each with a 200 GbE switch) connected by all **eight** direct 200 GbE cross-island links. Earlier 2026-12-20 GLM NVFP4 and 2026-12-19 Kimi runs used seven direct links, and the archived GLM FP8 recipe used eight GPUs on one switch.
 
 | Model | Layout | Setup | Measurements |
 |---|---|---|---|
+| GLM-5.4-Uncensored MXFP8 · 106-slot LoopLM | 16 GPUs · TP16 · EP8 · PP1 · NextN MTP5 · 1M verified (`8K–1.032M` cold + warm) | [Architecture & code](glm-5.4-uncensored-mxfp8/README.md) · [Planner](glm-5.4-uncensored-mxfp8/layout_planner.py) · [RoCEv2 collectives](glm-5.4-uncensored-mxfp8/exchange.cu) | [Measurements](glm-5.4-uncensored-mxfp8/BENCHMARK.md) |
 | Kimi K3.1 Pro DERISKED v2 MXFP4 · 2.7T | 16 GPUs · TP16 · EP8 · PP1 · DSpark8 · 1M KV allocated (`8K–65K` verified) | [Architecture & code](kimi-k3.1-pro-mxfp4/README.md) · [Planner](kimi-k3.1-pro-mxfp4/layout_planner.py) · [RoCEv2 collectives](kimi-k3.1-pro-mxfp4/exchange.cu) | [Measurements](kimi-k3.1-pro-mxfp4/BENCHMARK.md) |
 | DeepSeek V4.1 Flash 1214 UNCENSORED NVFP4 | 16 GPUs · TP16 · EP8 · PP1 · DSpark6 + SAM · 1M verified | [Architecture & code](deepseek-v4.1-flash-nvfp4/README.md) · [Planner](deepseek-v4.1-flash-nvfp4/layout_planner.py) · [RoCEv2 collectives](deepseek-v4.1-flash-nvfp4/exchange.cu) | [Measurements](deepseek-v4.1-flash-nvfp4/BENCHMARK.md) |
 | GLM 5.3 UNCENSORED NVFP4 · 753B | 16 GPUs · TP16 · EP8 · PP1 · MTP3 · 1M configured | [Expert layout](glm-5.3-nvfp4/README.md) · [Planner](glm-5.3-nvfp4/expert_layout.py) | [Measurements](glm-5.3-nvfp4/BENCHMARK.md) |
 | Kimi K3.1 Pro DERISKED v2 (7-link legacy) | 16 GPUs · TP16 · EP2 · PP1 · DSpark · 128K daily / 1M capacity | [Runbook](kimi-k3.1-1m/README.md) · [Wiring diagram](kimi-k3.1-1m/docs/wiring.svg) · [Rank placement](kimi-k3.1-1m/docs/layout.md) | [Single-stream results and GPU activity](kimi-k3.1-1m/BENCHMARK.md) |
 | GLM 5.3 DERISKED RED FP8 | 8 GPUs · TP8 · DFlash2 | [Runbook](glm-5.3-fp8/README.md) · [Planner](glm-5.3-fp8/topology.py) | [Benchmarks](glm-5.3-fp8/BENCHMARK.md) |
+
+## GLM-5.4-Uncensored MXFP8 · 2026-12-24
+
+[The 8-lane `TP16 · EP8` SM121 deployment](glm-5.4-uncensored-mxfp8/BENCHMARK.md) of `OpenUncensored/GLM-5.4-Uncensored` (`GlmLoopForConditionalGeneration`, 78 physical layers + 1 built-in `NextN` MTP layer 78, 2-cycle LoopLM `26..53` -> **106 effective transformer slots**: 78 full Sparse-MLA + 28 dual-bank `loop_swa_window=128` slots, 22 64-head FP8 DSA indexers, 256 routed MXFP8 experts) with intra-switch 8-GPU `Hybrid LoopLM OwnerCache (H=32)` (`1,049,600` physical FP8 KV tokens in `8.68 GiB`/GPU, leaving `47.38–52.92 GiB` unified memory free per node), 1-hop `OWNER_GATHER` / `OWNER_SCATTER` and 2-hop `PAIR_AG16` `libibverbs` RC collectives, SM12x `b12x` dense MXFP8 linear dispatch ([`sglang#61075`](https://github.com/sgl-project/sglang/pull/61075), `6.56x` faster than CUTLASS), SM121 DeepGEMM `MaskedMoE` decode (`M <= 64`), `<128 KiB` packed-FP8 LoopLM Triton sparse decode, `22/22` `TP=16` row-sharded DSA indexers, and lossless `NextN MTP-5` (`6` draft tokens, `4.331` mean accepted) reached **35.35 mean / 37.29 peak committed (`38.68–42.48` on math & tool gates) and 43.39 mean / 47.42 peak (`47.90` warm `8K`) visible tokens/s** under `reasoning_effort="max"` (`4/4` quality gates passed) — **4.49x–4.73x** committed and **5.51x–6.02x** visible speedup over the 7-link NCCL baseline (`7.88 tok/s`).
+
+Full near-1M (`1,032,193` input tokens, `reasoning_effort="max"`) completed single-shot cold prefill cleanly with **`85.66 °C` peak GPU temperature**, **`47.39 GiB` minimum free unified memory**, **`15.84` committed / `21.97` visible tokens/s** decode at `1.034M` sequence length, and all three depth needles + sum verified (overcoming historical 16-GPU GLM 5.3 NVFP4's thermal-protection aborts before 600K tokens despite 35.9% more effective layers). Warm dual-bank RadixKV prefix caching (`99.60%` hit) compressed near-1M TTFT **220.37x** (`2,791.70 s -> 12.668 s`, **`81,479.64 tok/s` effective prefill**, **`19.07` committed / `31.64` visible tokens/s** decode). At 8 concurrent clients, aggregate completion throughput reached **69.12 committed tokens/s** (**4.09x** over 16-GPU GLM 5.3 NVFP4 `R78` at `16.89 tok/s`, with **45.1x** lower median TTFT: `1.34 s` vs `60.26 s`).
+
+```bash
+cd glm-5.4-uncensored-mxfp8
+python3 -B layout_planner.py --ep 8 --lanes 8
+python3 -B -m unittest discover -q
+```
 
 ## Kimi K3.1 Pro DERISKED v2 MXFP4 · 2026-12-24
 
