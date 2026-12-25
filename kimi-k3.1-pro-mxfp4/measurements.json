@@ -1,18 +1,20 @@
 {
-  "date_utc": "2026-12-24",
+  "date_utc": "2026-12-26",
   "model": "Blackfrost-Research/Kimi-K3.1-Pro-DERISKED-v2",
   "revision": "85018f0b8b8724ae033e283a58e4562b7b6e2584",
   "draft_model": "Inferact/Kimi-K3.1-Pro-DSpark",
   "draft_revision": "50f5a10c9385fb9a225c534dda8f7a1f5ae87110",
   "sglang_revision": "a8ac86595c72cdd2f340a986020bdad69a06b65e",
   "upstream_prs": [
-    "https://github.com/sgl-project/sglang/pull/60992",
-    "https://github.com/sgl-project/sglang/pull/60993"
+    "https://github.com/sgl-project/sglang/pull/61622",
+    "https://github.com/sgl-project/sglang/pull/60993",
+    "https://github.com/sgl-project/sglang/pull/60992"
   ],
   "images": [
     "sha256:16bef2335490765c8666db23403d7d588c4425ab1bd6993e6a31e662e57ccc9b",
     "sha256:81c72045a57882e15b0117138b60c453f090e8c6ee67434732d701d27c84acba"
   ],
+  "rootfs_layers_sha256": "4882dc2b752fce6638da5e7df0705313ce6f50f86822eb53182a359f2c58bd09",
   "context": 1048576,
   "allocated_kv_tokens": 1049600,
   "common": {
@@ -27,33 +29,52 @@
     "mem_fraction_static": 0.952,
     "max_mamba_cache_size": 40,
     "max_running_requests": 8,
-    "chunked_prefill_size": 4096,
+    "chunked_prefill_size": 2048,
     "reasoning_effort": "high",
     "temperature": 0,
     "seed": 42
   },
   "profiles": {
+    "arm_r6v5_winner_l8_dspark8_uma1m_vrm_paced": {
+      "direct_links": 8,
+      "speculative": "dspark8_bf16_greedy",
+      "shim_builder_sha256": "ca6a80b8ee6c24329bb5ef262b4d0da0ccfcf3cf21d9b228b739b857a91df45e",
+      "chunked_prefill_size": 2048,
+      "uma_1m_armor": true,
+      "verbs_logits_gather": true,
+      "vrm_pacing": "two_tier_lockstep_16k_65k"
+    },
+    "arm_r6v4_winner_l8_dspark8_uma1m": {
+      "direct_links": 8,
+      "speculative": "dspark8_bf16_greedy",
+      "runtime_sha256": "a793896f3333b5f7288aa1ac2255d4b134a381d0a695b4a5691bb775d144caf2",
+      "chunked_prefill_size": 2048,
+      "uma_1m_armor": true,
+      "verbs_logits_gather": true
+    },
+    "r6v2_prof_l8_dspark8_uma1m": {
+      "direct_links": 8,
+      "speculative": "dspark8_bf16_greedy",
+      "runtime_sha256": "c725c2987d0733d30da34d7191a5864b8067d9938802970c08d06f002c2a33e1",
+      "chunked_prefill_size": 2048,
+      "uma_1m_armor": true,
+      "verbs_logits_gather": true
+    },
     "r5_capped_dspark8": {
       "direct_links": 8,
       "speculative": "dspark8_bf16_greedy",
       "runtime_sha256": "2830821540a7417870bdf747015a31c40c1237511c7029f62ff7e5ac685aaa47",
-      "image_counts": {
-        "sha256:16bef2335490765c8666db23403d7d588c4425ab1bd6993e6a31e662e57ccc9b": 9,
-        "sha256:81c72045a57882e15b0117138b60c453f090e8c6ee67434732d701d27c84acba": 7
-      },
+      "chunked_prefill_size": 4096,
       "mqa_logits_max_mib": 256,
       "mqa_logits_free_mem_fraction": 0.08,
       "eager_pynccl": true,
-      "watchdog_s": 1800,
-      "concurrency": 1,
-      "max_output_tokens": 1024,
-      "workload": "Three archive markers at 12%, 51% and 89% with arithmetic",
-      "measurement": "Loopback HTTP send to first nonempty SSE delta, then through the final delta for decode."
+      "watchdog_s": 1800
     },
     "arm_r3_winner_l8_dspark8_bf16_greedy_nosam": {
       "direct_links": 8,
       "speculative": "dspark8_bf16_greedy",
-      "runtime_sha256": "2830821540a7417870bdf747015a31c40c1237511c7029f62ff7e5ac685aaa47"
+      "runtime_sha256": "2830821540a7417870bdf747015a31c40c1237511c7029f62ff7e5ac685aaa47",
+      "chunked_prefill_size": 4096
     },
     "arm_r3_l8_dspark8_bf16_greedy_sam6gram": {
       "direct_links": 8,
@@ -76,9 +97,36 @@
       "runtime_sha256": "ddad52a48cf994fd06b745f822243d4c28bae5d51b5e9531b9d0096cf25de460"
     }
   },
+  "prefill_chunk_cuda_event_breakdown_m2048": {
+    "chunk_tokens": 2048,
+    "total_forward_ms": 3068.6,
+    "moe_92_layers_ms": 1592.02,
+    "oproj_allreduce_dense_mlp_norms_ms": 705.52,
+    "sparse_mla_ownercache_dsa_24_layers_ms": 613.62,
+    "kda_69_layers_ms": 157.44,
+    "kda_b12x_subset_ms": 18.95,
+    "pytorch_allocated_gib_flat": 101.46
+  },
   "ablation_single_stream": [
     {
+      "profile": "arm_r6v4_winner_l8_dspark8_uma1m",
+      "date_utc": "2026-12-25",
+      "quality_status": "passed",
+      "quality_gates_passed": "4/4",
+      "mean_committed_decode_tps": 28.15,
+      "peak_committed_decode_tps": 32.76,
+      "python_codegen_e2e_tps": 37.31,
+      "python_codegen_committed_tps": 37.6,
+      "code_math_visible_tps_range": [43.3, 46.78],
+      "mean_step_ms": 126.33,
+      "derived_mean_accept_len": 3.514,
+      "min_mem_avail_gib": 5.1,
+      "switch_rdma_tb": 6.9,
+      "connectx_share_pct": 99.99973
+    },
+    {
       "profile": "arm_r3_winner_l8_dspark8_bf16_greedy_nosam",
+      "date_utc": "2026-12-24",
       "quality_status": "passed",
       "quality_gates_passed": "4/4",
       "mean_committed_decode_tps": 26.0,
@@ -91,6 +139,7 @@
     },
     {
       "profile": "arm_r3_l8_dspark8_bf16_greedy_sam6gram",
+      "date_utc": "2026-12-24",
       "quality_status": "partial",
       "mean_committed_decode_tps": 24.93,
       "peak_committed_decode_tps": 29.89,
@@ -100,6 +149,7 @@
     },
     {
       "profile": "arm_d2_l8_dspark8_fp8_sampling",
+      "date_utc": "2026-12-24",
       "quality_status": "partial",
       "mean_committed_decode_tps": 24.41,
       "peak_committed_decode_tps": 30.09,
@@ -109,6 +159,7 @@
     },
     {
       "profile": "arm_r3_l7_dspark8_bf16_greedy",
+      "date_utc": "2026-12-24",
       "quality_status": "not measured",
       "mean_committed_decode_tps": 22.85,
       "peak_committed_decode_tps": 27.3,
@@ -119,6 +170,7 @@
     },
     {
       "profile": "arm_r3_l8_nospec",
+      "date_utc": "2026-12-24",
       "quality_status": "not measured",
       "mean_committed_decode_tps": 12.5,
       "peak_committed_decode_tps": 12.51,
@@ -129,54 +181,101 @@
   ],
   "context_scaling_winner": [
     {
-      "profile": "r5_capped_dspark8",
+      "profile": "arm_r6v5_winner_l8_dspark8_uma1m_vrm_paced",
+      "date_utc": "2026-12-26",
       "target_input_tokens": 1032192,
+      "cache": "cold_and_warm",
+      "status": "not measured",
+      "note": "Two-tier lockstep VRM thermal pacing deployed live; near-1M rerun skipped.",
+      "needles_verified": null,
+      "arithmetic_verified": null
+    },
+    {
+      "profile": "arm_r6v4_winner_l8_dspark8_uma1m",
+      "date_utc": "2026-12-25",
+      "target_input_tokens": 1032192,
+      "reached_input_tokens": 112640,
       "cache": "cold",
       "status": "failed",
       "phase": "prefill",
-      "note": "A worker became unreachable during prefill. No first delta or final usage was received. Cause undetermined.",
+      "note": "Unpaced <128K CUTLASS MoE prefill drove one compact-chassis ACPI VRM sensor to 85.5 C hardware protection at 190 s while unified memory remained flat at 4.68 GiB free.",
       "needles_verified": null,
       "arithmetic_verified": null
     },
     {
-      "profile": "r5_capped_dspark8",
-      "target_input_tokens": 1032192,
-      "cache": "warm",
-      "status": "not measured",
-      "needles_verified": null,
-      "arithmetic_verified": null
-    },
-    {
+      "profile": "r6v2_prof_l8_dspark8_uma1m",
+      "date_utc": "2026-12-25",
       "prompt_tokens": 65538,
       "cache": "warm",
       "cached_tokens": 65408,
-      "ttft_ms": 631.5,
-      "effective_prefill_tps": 103781.14,
-      "committed_decode_tps": 30.51,
-      "visible_decode_tps": 51.77,
-      "derived_mean_accept_len": 3.926,
-      "e2e_s": 19.768,
-      "max_gpu_temp_c": 80.75,
-      "connectx_share_pct": 99.99956,
+      "ttft_ms": 527.48,
+      "effective_prefill_tps": 124246.98,
+      "committed_decode_tps": 30.68,
+      "visible_decode_tps": 48.94,
+      "e2e_s": 18.805,
+      "e2e_completion_tps": 29.67,
+      "min_mem_avail_gib": 4.04,
+      "max_gpu_temp_c": 75.92,
+      "connectx_share_pct": 99.99965,
       "status": "passed",
       "needles_verified": true
     },
     {
+      "profile": "r6v2_prof_l8_dspark8_uma1m",
+      "date_utc": "2026-12-25",
       "prompt_tokens": 65534,
       "cache": "cold",
-      "cached_tokens": 64,
-      "ttft_ms": 100550.28,
-      "effective_prefill_tps": 651.75,
-      "committed_decode_tps": 32.79,
-      "visible_decode_tps": 57.27,
-      "derived_mean_accept_len": 4.19,
-      "e2e_s": 116.107,
-      "max_gpu_temp_c": 80.75,
-      "connectx_share_pct": 99.99997,
+      "cached_tokens": 0,
+      "ttft_ms": 99163.52,
+      "effective_prefill_tps": 660.87,
+      "committed_decode_tps": 25.94,
+      "visible_decode_tps": 43.86,
+      "e2e_s": 118.558,
+      "switch_rdma_tb": 16.5,
+      "min_mem_avail_gib": 4.14,
+      "max_gpu_temp_c": 74.75,
+      "connectx_share_pct": 99.99995,
       "status": "passed",
       "needles_verified": true
     },
     {
+      "profile": "r6v2_prof_l8_dspark8_uma1m",
+      "date_utc": "2026-12-25",
+      "prompt_tokens": 8194,
+      "cache": "warm",
+      "cached_tokens": 8064,
+      "ttft_ms": 537.44,
+      "effective_prefill_tps": 15246.39,
+      "committed_decode_tps": 32.89,
+      "visible_decode_tps": 48.41,
+      "e2e_s": 18.812,
+      "e2e_completion_tps": 31.79,
+      "min_mem_avail_gib": 4.09,
+      "max_gpu_temp_c": 69.48,
+      "connectx_share_pct": 99.99965,
+      "status": "passed",
+      "needles_verified": true
+    },
+    {
+      "profile": "r6v2_prof_l8_dspark8_uma1m",
+      "date_utc": "2026-12-25",
+      "prompt_tokens": 8190,
+      "cache": "cold",
+      "cached_tokens": 0,
+      "ttft_ms": 13553.82,
+      "effective_prefill_tps": 604.26,
+      "committed_decode_tps": 31.28,
+      "visible_decode_tps": 46.82,
+      "e2e_s": 23.753,
+      "min_mem_avail_gib": 4.04,
+      "max_gpu_temp_c": 66.0,
+      "connectx_share_pct": 99.99992,
+      "status": "passed",
+      "needles_verified": true
+    },
+    {
+      "profile": "arm_r3_winner_l8_dspark8_bf16_greedy_nosam",
+      "date_utc": "2026-12-24",
       "prompt_tokens": 32770,
       "cache": "warm",
       "cached_tokens": 32640,
@@ -192,6 +291,8 @@
       "needles_verified": true
     },
     {
+      "profile": "arm_r3_winner_l8_dspark8_bf16_greedy_nosam",
+      "date_utc": "2026-12-24",
       "prompt_tokens": 32766,
       "cache": "cold",
       "cached_tokens": 0,
@@ -205,43 +306,21 @@
       "connectx_share_pct": 99.99996,
       "status": "passed",
       "needles_verified": true
-    },
-    {
-      "prompt_tokens": 8194,
-      "cache": "warm",
-      "cached_tokens": 8064,
-      "ttft_ms": 575.69,
-      "effective_prefill_tps": 14233.48,
-      "committed_decode_tps": 35.28,
-      "visible_decode_tps": 48.79,
-      "derived_mean_accept_len": 4.467,
-      "e2e_s": 14.24,
-      "max_gpu_temp_c": 72.19,
-      "connectx_share_pct": 99.99966,
-      "status": "passed",
-      "needles_verified": true
-    },
-    {
-      "prompt_tokens": 8190,
-      "cache": "cold",
-      "cached_tokens": 0,
-      "ttft_ms": 19594.8,
-      "effective_prefill_tps": 417.97,
-      "committed_decode_tps": 29.91,
-      "visible_decode_tps": 56.08,
-      "derived_mean_accept_len": 3.776,
-      "e2e_s": 32.06,
-      "max_gpu_temp_c": 72.19,
-      "connectx_share_pct": 99.99994,
-      "status": "passed",
-      "needles_verified": true
     }
   ],
   "context_history": [
     {
+      "profile": "r5_capped_dspark8",
+      "date_utc": "2026-12-24",
       "cache": "cold",
       "status": "failed",
-      "note": "Before the cap, a per-rank memory budget permitted an unchunked 1,008 MiB FP32 allocation.",
+      "note": "One compact-chassis worker dropped offline during cold prefill; later traced in R6v4 5s telemetry to unpaced <128K ACPI VRM thermal protection at 85.5 C.",
+      "target_input_tokens": 1032192
+    },
+    {
+      "cache": "cold",
+      "status": "failed",
+      "note": "Before the 256 MiB cap, a per-rank memory budget permitted an unchunked 1,008 MiB FP32 allocation.",
       "target_input_tokens": 1032192
     }
   ],

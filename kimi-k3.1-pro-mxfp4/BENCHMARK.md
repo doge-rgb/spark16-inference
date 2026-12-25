@@ -1,33 +1,41 @@
-# Kimi K3.1 Pro DERISKED v2 MXFP4 · 2026-12-24 UTC
+# Kimi K3.1 Pro DERISKED v2 MXFP4 · 2026-12-26 UTC
 
 ## Deployment
 
 - Target checkpoint `Blackfrost-Research/Kimi-K3.1-Pro-DERISKED-v2` at `85018f0b8b8724ae033e283a58e4562b7b6e2584` (96 SafeTensors shards, 497,340 tensors, 1,454.07 GiB; 93 backbone layers: 24 Sparse-MLA + 69 KDA linear-attention layers, 92 Latent-MoE layers with 896 routed MXFP4 experts, `top_k=10`, `ActivationType.Situ` with `beta=4.0, linear_beta=25.0`, `1,048,576` context window).
 - Speculative draft checkpoint `Inferact/Kimi-K3.1-Pro-DSpark` at `50f5a10c9385fb9a225c534dda8f7a1f5ae87110` (5-layer `7168`-dim transformer + Markov head, `gamma=8` greedy lossless target verification).
-- Custom SGLang runtime shim layered on `a8ac86595c72cdd2f340a986020bdad69a06b65e`, FlashInfer 0.7.4, `sgl-deep-gemm` 0.2.6, and NCCL 2.31.2. Deployed container image digests are `sha256:16bef2335490765c8666db23403d7d588c4425ab1bd6993e6a31e662e57ccc9b` and `sha256:81c72045a57882e15b0117138b60c453f090e8c6ee67434732d701d27c84acba`. [Machine-readable results](measurements.json) record the runtime shim SHA-256 for every profile.
-- 16 NVIDIA GB10 GPUs (`sm_121a`, 128 GB unified LPDDR5X each) across two 8-port 200 GbE switches connected by **eight** direct 200 GbE cross-island links (`TP=16, EP=8, PP=1`, intra-switch 8-GPU `OwnerCache` allocating `1,049,600` physical FP8 KV tokens at `5,200 B/token`, `max_mamba_cache_size=40`, `mem_fraction_static=0.952`, `max_running_requests=8`, `chunked_prefill_size=4096`, default reasoning enabled with `reasoning_effort="high"`, `temperature=0`, `seed=42`).
-- Upstreamed general SGLang improvements: [`sgl-project/sglang#60993`](https://github.com/sgl-project/sglang/pull/60993) (SM120/SM121 FlashInfer CUTLASS MXFP8×MXFP4 `Situ` MoE + zero-copy output buffer) and [`sgl-project/sglang#60992`](https://github.com/sgl-project/sglang/pull/60992) (Triton Sparse-MLA `<128 KiB` opt-in shared-memory bound for SM121 GB10).
+- Custom SGLang runtime shim layered on `a8ac86595c72cdd2f340a986020bdad69a06b65e`, FlashInfer 0.7.4, `sgl-deep-gemm` 0.2.6, and NCCL 2.31.2. All 16 GPUs run the bit-identical 71-layer OCI image (`RootFS.Layers` SHA-256 `4882dc2b752fce6638da5e7df0705313ce6f50f86822eb53182a359f2c58bd09`; OCI manifest digest `sha256:16bef2335490765c8666db23403d7d588c4425ab1bd6993e6a31e662e57ccc9b` / config blob digest `sha256:81c72045a57882e15b0117138b60c453f090e8c6ee67434732d701d27c84acba`). [Machine-readable results](measurements.json) record the runtime shim SHA-256 for every profile.
+- 16 NVIDIA GB10 GPUs (`sm_121a`, 128 GB unified LPDDR5X each) across two 8-port 200 GbE switches connected by **eight** direct 200 GbE cross-island links (`TP=16, EP=8, PP=1`, intra-switch 8-GPU `OwnerCache` allocating `1,049,600` physical FP8 KV tokens at `5,200 B/token`, `max_mamba_cache_size=40`, `mem_fraction_static=0.952`, `max_running_requests=8`, `chunked_prefill_size=2048`, `5.10–6.37 GiB` free unified memory per node after `--disable-multimodal` vision-tower skip and allocator split cap, default reasoning enabled with `reasoning_effort="high"`, `temperature=0`, `seed=42`).
+- Upstreamed general SGLang improvements: [`sgl-project/sglang#61622`](https://github.com/sgl-project/sglang/pull/61622) (skip unused vision tower, vision warmup, and VLM cache reservation under `--disable-multimodal`, reclaiming `~1.30 GiB/GPU` on Kimi-K3.1), [`sgl-project/sglang#60993`](https://github.com/sgl-project/sglang/pull/60993) (SM120/SM121 FlashInfer CUTLASS MXFP8×MXFP4 `Situ` MoE + zero-copy output buffer), and [`sgl-project/sglang#60992`](https://github.com/sgl-project/sglang/pull/60992) (Triton Sparse-MLA `<128 KiB` opt-in shared-memory bound for SM121 GB10).
 
 ## Context-window scaling
 
-**R5 · 2026-12-24 UTC.** The 16-GPU configuration above allocated 1,049,600 KV positions. The [R5 profile](measurements.json) used the first listed image on nine GPUs and the second on seven. With the 256 MiB MQA-logits cap and eager collectives enabled, one worker became unreachable during cold prefill after two logged 4,096-token batches. No first delta or final usage arrived. The cause remains undetermined. The input length below is a target for interrupted or unrun requests. A dash denotes an unavailable measurement.
+**R6 · 2026-12-26 UTC.** Skipping the unused `MoonViT3d` vision tower under `--disable-multimodal` (`-1.30 GiB/GPU`), capping PyTorch allocator splits (`max_split_size_mb:64,garbage_collection_threshold:0.75`), and routing eager `GroupCoordinator` collectives plus 16-way `MultimemAllGatherer` logits gathers onto 8-lane hierarchical RoCEv2 / 2-hop `PAIR_AG16` `libibverbs` raised minimum free unified memory from `1.58 GiB` to **`5.10–6.37 GiB`** (`0` `NV_ERR_NO_MEMORY` faults), reduced `65K` cold-prefill switch RDMA volume by **`-29.18%`** (`23.30 TB -> 16.50 TB`), and lowered `65K` warm-prefix TTFT from `0.632 s` to **`0.527 s` (`124,246.98 tok/s` effective prefill, `+19.7%`)**.
 
-At concurrency one, each request uses three markers near 12%, 51% and 89% of the same synthetic archive, a distinct arithmetic question, greedy decoding and a 1,024-token output limit. The cold question asks for a sum. A first fork asks for a signed difference. If the fork builds a recurrent checkpoint, a further query tests the warm hit with a different weighted sum. The earlier 8K, 32K and 65K warm rows report that third request. The intervening checkpoint builds took 13.066, 50.315 and 101.691 seconds to first delta, respectively.
+During the `R6v4` near-1M cold prefill (`1,032,192` target tokens), 5-second telemetry traced the earlier `R5` worker drop to compact-chassis VRM thermal protection (`85.5 °C` on `acpitz`, while GPU die stayed at `70 °C` and unified `MemAvailable` held flat at `4.68 GiB`) after 190 s of unpaced `<128K` `cutlass_fused_moe` chunks (`failed` at `112,640` tokens). `R6v5` adds 2-tier lockstep prefill pacing (`16K..65K` and `>65K`); a full near-1M rerun under `R6v5` is **`not measured`**. **65K remains the longest verified cold and warm pair.**
 
-| Input tokens | Cache state | Cached tokens | TTFT (s) | Effective prefill (tok/s) | Committed decode (tok/s) | Visible decode (tok/s) | Mean accept len | End-to-end (s) | Peak temp (°C) | Needles verified |
+| Input tokens | Cache state | Cached tokens | TTFT (s) | Effective prefill (tok/s) | Committed decode (tok/s) | Visible decode (tok/s) | End-to-end (s) | Min free mem (GiB) | Peak temp (°C) | Needles verified |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 1,032,192 | Cold (R5 target) | — | — | — | — | — | — | — | — | **failed** |
-| 1,032,192 | Warm (R5 target) | — | — | — | — | — | — | — | — | **not measured** |
-| 65,538 | Warm (`99.8%`) | 65,408 | **0.632** | **103,781.14** | **30.51** | **51.77** | **3.926** | **19.768** | 80.75 | **Pass (`3/3`)** |
-| 65,534 | Cold | 64 | **100.550** | **651.75** | **32.79** | **57.27** | **4.190** | **116.107** | 80.75 | **Pass (`3/3`)** |
-| 32,770 | Warm (`99.6%`) | 32,640 | **0.547** | **59,864.09** | 28.88 | **48.75** | 3.635 | **20.653** | 78.04 | **Pass (`3/3`)** |
-| 32,766 | Cold | 0 | 50.552 | 648.16 | 32.41 | **57.85** | 4.123 | 66.163 | 78.04 | **Pass (`3/3`)** |
-| 8,194 | Warm (`98.4%`) | 8,064 | **0.576** | **14,233.48** | **35.28** | **48.79** | **4.467** | **14.240** | 72.19 | **Pass (`3/3`)** |
-| 8,190 | Cold | 0 | 19.595 | 417.97 | 29.91 | **56.08** | 3.776 | 32.060 | 72.19 | **Pass (`3/3`)** |
+| 1,032,192 | Cold + Warm (`R6v5` paced) | — | — | — | — | — | — | 5.10 | — | **not measured** |
+| 1,032,192 | Cold (`R6v4`, reached `112,640`) | — | — | — | — | — | — | 3.84 | 79.19 | **failed** (VRM `85.5 °C` trip) |
+| 65,538 | Warm (`R6v2`, `99.8%`) | 65,408 | **0.527** | **124,246.98** | **30.68** | **48.94** | **18.805** | 4.04 | 75.92 | **Pass (`3/3`)** |
+| 65,534 | Cold (`R6v2`) | 0 | **99.164** | **660.87** | 25.94 | 43.86 | 118.558 | 4.14 | 74.75 | **Pass (`3/3`)** |
+| 8,194 | Warm (`R6`, `98.4%`) | 8,064 | **0.537** | **15,246.39** | **32.89** | **48.41** | 18.812 | 4.09 | 69.48 | **Pass (`3/3`)** |
+| 8,190 | Cold (`R6`) | 0 | **13.554** | **604.26** | **31.28** | **46.82** | **23.753** | 4.04 | 66.00 | **Pass (`3/3`)** |
+| 32,770 | Warm (`R4`, `99.6%`) | 32,640 | **0.547** | **59,864.09** | 28.88 | **48.75** | 20.653 | — | 78.04 | **Pass (`3/3`)** |
+| 32,766 | Cold (`R4`) | 0 | 50.552 | 648.16 | **32.41** | **57.85** | 66.163 | — | 78.04 | **Pass (`3/3`)** |
 
-The 8K cold request includes first-use CuTe JIT compilation. Cold prefill rose from 648.16 tokens/s at 32K to 651.75 at 65K. Across the six completed trials, committed decode ranged from 28.88 to 35.28 tokens/s and visible decode from 48.75 to 57.85 tokens/s. At 65K the warm hit reduced time to first delta by 159.2× relative to cold prefill. This ratio excludes the separate checkpoint build.
+### 93-layer `M = 2,048` prefill chunk CUDA-Event breakdown
 
-**Earlier attempt before the cap · failed.** The per-rank budget allowed an unchunked 1,008 MiB FP32 scratch allocation. The [runtime patches](sglang_sm121_patches.py) cap this buffer at 256 MiB and keep eligible eager collectives on the existing communicator. The later R5 interruption provides no evidence of the same allocation failure.
+Measured on Rank 0 (`chunked_prefill_size = 2048`, PyTorch allocated memory flat at `101.460 GiB` across chunks):
+
+| Subsystem across 93 layers | Latency per `2,048`-token chunk (ms) | Share of forward |
+|---|---:|---:|
+| 92 Latent-MoE layers (`cutlass_fused_moe` MXFP8×MXFP4 `Situ` + front/up projections) | `1,592.02` | `51.9%` |
+| 93 `o_proj` + AllReduce + Layer-0 dense MLP + residual norms | `705.52` | `23.0%` |
+| 24 Sparse-MLA layers + 1-hop `OwnerCache` + `TP=16` DSA Indexer | `613.62` | `20.0%` |
+| 69 KDA linear-attention layers (`b12x.sequence.kda_prefill` subset = `18.95 ms`) | `157.44` | `5.1%` |
+| **Total 93-layer chunk forward** | **`3,068.60`** | **`100.0%`** |
 
 ## Single-stream matched A/B ablation
 
@@ -35,7 +43,8 @@ All decode rates are committed tokens/s (reasoning + visible tokens; unverified 
 
 | Arm | Profile summary | Direct links | Speculative | Quality gates | Mean committed decode (tok/s) | Peak committed decode (tok/s) | Code / Math visible output (tok/s) | Mean step latency (ms) | Switch RDMA traffic (TB) |
 |---|---|---:|---|---|---:|---:|---:|---:|---:|
-| Arm R3-NoSAM (Winner) | 8-lane `Verbs` + 1-hop `OwnerCache(H=48)` + 16-way sharded proj + SM120 CUTLASS `Situ` + `b12x` KDA | 8 | BF16 Greedy DSpark8 | **Pass (`4/4`)** | **26.00** | **31.57** | **43.29 – 44.08** | **129.94** | **6.89** |
+| **Arm R6v4 (Winner)** | **`Arm R3-NoSAM` + 2-hop `PAIR_AG16` logits gather + UMA 1M armor + `--disable-multimodal` vision skip + `c2048`** | **8** | **BF16 Greedy DSpark8** | **Pass (`4/4`)** | **28.15** | **32.76** | **43.30 – 46.78** (`37.60` committed) | **126.33** | **6.90** |
+| Arm R3-NoSAM | 8-lane `Verbs` + 1-hop `OwnerCache(H=48)` + 16-way sharded proj + SM120 CUTLASS `Situ` + `b12x` KDA | 8 | BF16 Greedy DSpark8 | Pass (`4/4`) | 26.00 | 31.57 | 43.29 – 44.08 | 129.94 | 6.89 |
 | Arm R3-SAM | Same kernel stack as Winner + 6-gram circular SAM override | 8 | BF16 Greedy DSpark8 + SAM | Partial (`3/4`) | 24.93 | 29.89 | 38.80 – 41.15 | 130.01 | 7.11 |
 | Arm D2-FP8 | 8-lane `Verbs` + Ring `OwnerCache` + FP8 sampling DSpark8 | 8 | FP8 Sampling DSpark8 | Partial (`3/4`) | 24.41 | 30.09 | 37.90 – 40.12 | 134.79 | 8.86 |
 | Arm 7-Link | Matched Round-3 stack restricted in software to 7 direct links | 7 | BF16 Greedy DSpark8 | not measured | 22.85 | 27.30 | not measured | 148.58 | 9.92 |
