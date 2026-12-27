@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大模型本地推理全栈指北</title>
+  <meta name="description" content="3 台本地单机（Mac Studio M3 Ultra 512G、MacBook Pro M5 Max 128G、RTX Spark N1X 120G）与 1 套 16 台 DGX Spark 集群的大模型本地推理全栈实测指南。" />
+  <meta property="og:title" content="大模型本地推理全栈指北" />
+  <meta property="og:description" content="从原生精度选型、16 台 DGX Spark 机架与双岛 200GbE 组网、裸金属 CUDA 引擎 spark16-fast，到 Mac vs RTX Spark 单机横评与本地算力思考。" />
+  <meta property="og:type" content="article" />
+  <style>
+    :root {
+      --bg: #fafaf9;
+      --surface: #ffffff;
+      --surface-subtle: #f4f4f5;
+      --surface-code: #f1f5f9;
+      --text: #111827;
+      --text-secondary: #374151;
+      --text-muted: #6b7280;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --teal: #0f766e;
+      --table-head: #f8fafc;
+      --table-stripe: #fcfcfd;
+      --table-hover: #f1f5f9;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.06);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b0f17;
+      --surface: #111827;
+      --surface-subtle: #182132;
+      --surface-code: #1e293b;
+      --text: #f3f4f6;
+      --text-secondary: #d1d5db;
+      --text-muted: #9ca3af;
+      --border: #1f2937;
+      --border-strong: #374151;
+      --accent: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.12);
+      --accent-border: rgba(96, 165, 250, 0.3);
+      --teal: #2dd4bf;
+      --table-head: #162033;
+      --table-stripe: #0f172a;
+      --table-hover: #1e293b;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.8;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    /* Reading progress bar */
+    #progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--teal));
+      z-index: 1000;
+      transition: width 0.08s linear;
+    }
+
+    /* Top navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0.7rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 650;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--teal));
+      flex-shrink: 0;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.38rem 0.78rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-pill:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-toc-mobile {
+      display: none;
+    }
+
+    /* Page layout */
+    .layout {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 2.2rem 1.5rem 5rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 248px;
+      gap: 2.8rem;
+      align-items: start;
+    }
+
+    .article {
+      min-width: 0;
+      max-width: 940px;
+    }
+
+    /* Hero */
+    .hero {
+      padding-bottom: 1.8rem;
+      margin-bottom: 2.2rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 0.24rem 0.7rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+
+    .hero h1 {
+      margin: 0 0 1rem;
+      font-size: clamp(1.9rem, 3.6vw, 2.65rem);
+      line-height: 1.2;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    .hero-lead {
+      margin: 0 0 1.25rem;
+      font-size: 1.06rem;
+      line-height: 1.78;
+      color: var(--text-secondary);
+    }
+
+    .meta-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .meta-chip {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0.24rem 0.68rem;
+      border-radius: 999px;
+    }
+
+    /* Headings */
+    h2.chapter {
+      margin: 3.1rem 0 1rem;
+      padding-top: 0.6rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid var(--border);
+      font-size: clamp(1.38rem, 2.4vw, 1.72rem);
+      font-weight: 760;
+      line-height: 1.32;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      scroll-margin-top: 76px;
+    }
+
+    h3.section {
+      margin: 2.1rem 0 0.75rem;
+      font-size: 1.18rem;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--text);
+      scroll-margin-top: 76px;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    h3.section::before {
+      content: "";
+      width: 4px;
+      height: 1.05em;
+      border-radius: 99px;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    p {
+      margin: 0 0 1.15rem;
+      color: var(--text-secondary);
+      font-size: 0.99rem;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: underline;
+      text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+      text-underline-offset: 3px;
+      transition: text-decoration-color 0.15s ease;
+    }
+
+    a:hover {
+      text-decoration-color: var(--accent);
+    }
+
+    strong, b {
+      color: var(--text);
+      font-weight: 680;
+    }
+
+    em {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      background: var(--surface-code);
+      color: var(--text);
+      padding: 0.14em 0.42em;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      word-break: break-word;
+    }
+
+    .math {
+      font-family: "Times New Roman", Georgia, serif;
+      font-style: italic;
+      font-size: 1.05em;
+      padding: 0 0.12em;
+      color: var(--text);
+    }
+
+    .math sub {
+      font-style: normal;
+      font-size: 0.72em;
+    }
+
+    /* Figures */
+    figure {
+      margin: 1.35rem 0 1.65rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.75rem;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    figure:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-md);
+    }
+
+    .fig-frame {
+      position: relative;
+      overflow: hidden;
+      border-radius: 8px;
+      background: #ffffff;
+      cursor: zoom-in;
+    }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+    }
+
+    .fig-zoom-hint {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #f8fafc;
+      font-size: 0.72rem;
+      padding: 0.22rem 0.55rem;
+      border-radius: 999px;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+    }
+
+    figure:hover .fig-zoom-hint {
+      opacity: 1;
+    }
+
+    figcaption {
+      margin-top: 0.65rem;
+      padding: 0 0.25rem;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .figure-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 1.35rem 0 1.65rem;
+    }
+
+    .figure-pair figure {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Tables */
+    .table-wrap {
+      margin: 1.25rem 0 1.75rem;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      line-height: 1.58;
+      min-width: 640px;
+    }
+
+    thead th {
+      background: var(--table-head);
+      color: var(--text);
+      font-weight: 680;
+      text-align: left;
+      padding: 0.78rem 0.9rem;
+      border-bottom: 1px solid var(--border-strong);
+      vertical-align: top;
+    }
+
+    tbody td {
+      padding: 0.72rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      color: var(--text-secondary);
+    }
+
+    tbody tr:nth-child(even) {
+      background: var(--table-stripe);
+    }
+
+    tbody tr:hover {
+      background: var(--table-hover);
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    table code {
+      font-size: 0.82em;
+      padding: 0.08em 0.34em;
+    }
+
+    /* Paradox editorial cards */
+    .paradox-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.1rem;
+      margin: 1.4rem 0 1.8rem;
+    }
+
+    .paradox-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.3rem 1.15rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .paradox-card.secondary {
+      border-top-color: var(--teal);
+    }
+
+    .paradox-card h3 {
+      margin: 0 0 0.65rem;
+      font-size: 1.08rem;
+      font-weight: 740;
+      color: var(--text);
+      scroll-margin-top: 84px;
+    }
+
+    .paradox-card p {
+      margin: 0;
+      font-size: 0.94rem;
+      line-height: 1.76;
+    }
+
+    /* Repo grid */
+    .repo-divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 2.6rem 0 1.8rem;
+    }
+
+    .repo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+      margin-top: 1rem;
+    }
+
+    .repo-card {
+      display: block;
+      text-decoration: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.95rem 1.05rem;
+      transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .repo-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-md);
+      text-decoration: none;
+    }
+
+    .repo-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 650;
+      color: var(--accent);
+      margin-bottom: 0.35rem;
+    }
+
+    .repo-desc {
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: var(--text-muted);
+    }
+
+    /* Desktop Sticky TOC */
+    .toc-aside {
+      position: sticky;
+      top: 76px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+      padding-left: 1rem;
+      border-left: 1px solid var(--border);
+    }
+
+    .toc-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 0.7rem;
+    }
+
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.22rem;
+    }
+
+    .toc-list a {
+      display: block;
+      text-decoration: none;
+      font-size: 0.83rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+      padding: 0.25rem 0.5rem;
+      border-radius: 6px;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .toc-list a:hover {
+      color: var(--text);
+      background: var(--surface-subtle);
+    }
+
+    .toc-list a.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+
+    .toc-list .toc-sub a {
+      padding-left: 1.15rem;
+      font-size: 0.8rem;
+    }
+
+    /* Mobile TOC Drawer */
+    .mobile-toc-panel {
+      display: none;
+      margin-bottom: 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .mobile-toc-panel.open {
+      display: block;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: rgba(10, 15, 25, 0.88);
+      backdrop-filter: blur(6px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      cursor: zoom-out;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox img {
+      max-width: min(96vw, 1560px);
+      max-height: 84vh;
+      object-fit: contain;
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      cursor: default;
+    }
+
+    .lightbox-caption {
+      margin-top: 0.85rem;
+      color: #e2e8f0;
+      font-size: 0.9rem;
+      text-align: center;
+      max-width: 960px;
+    }
+
+    .lightbox-close {
+      position: fixed;
+      top: 1rem;
+      right: 1.25rem;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      border-radius: 999px;
+      width: 38px;
+      height: 38px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-close:hover {
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    footer {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 1.5rem 1.5rem 3rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.8rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 1120px) {
+      .layout {
+        grid-template-columns: minmax(0, 1fr);
+        padding-top: 1.6rem;
+      }
+      .toc-aside {
+        display: none;
+      }
+      .btn-toc-mobile {
+        display: inline-flex;
+      }
+      .article {
+        max-width: 100%;
+      }
+    }
+
+    @media (max-width: 780px) {
+      .topbar-inner {
+        padding: 0.65rem 1rem;
+      }
+      .layout {
+        padding: 1.2rem 1rem 3.5rem;
+      }
+      .figure-pair,
+      .paradox-grid,
+      .repo-grid {
+        grid-template-columns: 1fr;
+      }
+      figure {
+        padding: 0.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="progress-bar" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>大模型本地推理全栈指北</span>
+      </a>
+      <div class="topbar-actions">
+        <button type="button" class="btn-pill btn-toc-mobile" id="toc-toggle" aria-expanded="false">目录</button>
+        <a class="btn-pill" href="https://github.com/doge-rgb/spark16-inference" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a>
+        <button type="button" class="btn-pill" id="theme-toggle" aria-label="切换浅色或深色主题">深色</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main class="article">
+      <nav class="mobile-toc-panel" id="mobile-toc" aria-label="文章目录">
+        <div class="toc-title">目录导航</div>
+        <ul class="toc-list" id="mobile-toc-list"></ul>
+      </nav>
+
+      <header class="hero">
+        <div class="hero-eyebrow">Local LLM Full-Stack Field Guide</div>
+        <h1>大模型本地推理全栈指北</h1>
+        <p class="hero-lead">本文整理自我们同时运维 3 台本地单机（Mac Studio M3 Ultra 512G、MacBook Pro M5 Max 128G、RTX Spark N1X 120G）与 1 套 16 台 DGX Spark 集群的实测笔记。</p>
+        <div class="meta-chips">
+          <span class="meta-chip">只跑官方原生精度</span>
+          <span class="meta-chip">16× DGX Spark · 双岛 200GbE</span>
+          <span class="meta-chip">8 张实测架构与渲染图</span>
+          <span class="meta-chip">9 张对比与选型表</span>
+        </div>
+      </header>
+
+      <!-- 第一章 -->
+      <h2 class="chapter" id="ch1">一、本地推理怎么买设备：只跑官方原生精度</h2>
+      <p>我们的底线是不做个人二次量化，只吃模型官方原生发布的精度（BF16、MXFP8、MXFP4、FP8 或 QAT NVFP4），避免超稀疏 MoE 与长思考在非校准低比特下隐性退化。选型逻辑很简单：统一内存容积决定能不能装（DGX Spark 按 110–113 GiB/台安全预算算，UMA 上 CPU Offload 不增容），注意力/线性头数整除约束决定买几台，原生矩阵指令集决定买 Mac 还是 Blackwell。下表汇总了主力模型的官方精度与设备落位（实测含同格式社区衍生版处均已注明）：</p>
+
+      <figure>
+        <div class="fig-frame">
+          <img src="assets/fig1-selection-landscape.png" width="2220" height="1230" alt="图 1：大模型本地推理选型图谱（官方原生精度 × 统一内存容积 × 并行约束）" />
+          <span class="fig-zoom-hint">点击放大</span>
+        </div>
+        <figcaption>图 1：大模型本地推理选型图谱（官方原生精度 × 统一内存容积 × 并行约束）</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>模型（参数与架构）</th>
+              <th>官方原生精度与体量</th>
+              <th>容量与并行硬约束</th>
+              <th>建议设备与台数</th>
+              <th>实测速度与 1M 状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>Qwen4-35B-A3B</b><br />35B / 3B 激活，GDN+QSA</td>
+              <td>官方 BF16（105.5 GiB，含 38.15 GiB PLE）；官方块 FP8</td>
+              <td>M5 128G 需外置 PLE 绕开 80.64 GiB 单缓冲上限</td>
+              <td>1× M5 Max 128G（BF16+LL12）或 1× M3 Ultra 512G；1× RTX Spark（FP8）</td>
+              <td>同格式衍生 BF16：M3 C1 115–969 / M5 C1 54–218 tok/s；1M 池已验证</td>
+            </tr>
+            <tr>
+              <td><b>Muse-Glimmer-1.5-30B</b><br />30B 稠密，1M</td>
+              <td>官方 BF16（~60 GiB）；官方 QAT NVFP4</td>
+              <td>单机可装，稠密访存大</td>
+              <td>1× RTX Spark N1X（QAT NVFP4）或 1× M5 Max 128G（BF16）</td>
+              <td>本地备选托管（无审查版，独立详测未归档）</td>
+            </tr>
+            <tr>
+              <td><b>NemoChonk-Nano-95B</b><br />95.2B / 6.7B 激活，MTP-3</td>
+              <td>官方 MXFP8 主干 + MXFP4 512 专家（58.98 GiB）</td>
+              <td>原生低比特混合精度，适配 Blackwell MMA</td>
+              <td>1× RTX Spark N1X 120G 或 1× DGX Spark 128G</td>
+              <td>官方原版实测：驻留 59.7 GiB，C1 20–32 / C8 121 tok/s，2.13M 池已分配</td>
+            </tr>
+            <tr>
+              <td><b>GLM-5.3-Flash</b><br />轻旗舰 MoE，1M</td>
+              <td>官方 FP8（~306–328 GB）</td>
+              <td>超单机 128G，4 机或 512G 单机可装</td>
+              <td>4× DGX Spark（免交换机环 TP4）或 1× M3 Ultra 512G</td>
+              <td>官方 FP8 四机实测 240K 通过，C1 20.2–25.6 tok/s</td>
+            </tr>
+            <tr>
+              <td><b>DeepSeek-V4.1-Flash</b><br />384 专家 + Engram</td>
+              <td>官方块 FP8 + FP4 专家（510.3 GB，Engram 盘读）</td>
+              <td>盘读 Engram 使 4 机每卡仅占 81.4 GiB</td>
+              <td>4× DGX Spark（免交换机环 TP4）；高并发可选 16× Spark</td>
+              <td>官方原版四机实测 <b>993K 通过</b>，C1 50–68 / C8 145 tok/s</td>
+            </tr>
+            <tr>
+              <td><b>NemoChonk-Flash-422B</b><br />422B / 24B 激活，视觉</td>
+              <td>官方 BF16 + MXFP4 512 专家（240.6 GiB）</td>
+              <td>GDP=40、DSA=8 → 仅合法 <b>TP4/TP8</b>，禁 TP16</td>
+              <td>8× DGX Spark（TP8，35.8 GiB/卡）；紧凑可 4× Spark</td>
+              <td>官方原版 8 机实测：C1 30–51 tok/s，7.60M 池已分配（满窗未测）</td>
+            </tr>
+            <tr>
+              <td><b>Amazon-FMR/Ergo</b><br />64 层 MoE（256 专家）</td>
+              <td>官方 MXFP4（583 GiB）</td>
+              <td>KV=8 → 均匀 TP 仅 1/2/4/8，<b>6/12 台非法</b></td>
+              <td>8× DGX Spark（单交换机域 TP8，72.9 GiB/卡）</td>
+              <td>完成推演（16 全局+48 滑窗，1M KV 仅 64.1 GiB），GB10 未实测</td>
+            </tr>
+            <tr>
+              <td><b>GLM-5.3（753B）</b><br />78 层 MoE</td>
+              <td>官方块 FP8（750 GB）；<em>厂商 NVIDIA NVFP4（464 GB）</em></td>
+              <td>Q=64 → 禁 TP12；4 台装不下</td>
+              <td>8× DGX Spark（TP8，单交换域甜点）</td>
+              <td>衍生 FP8 8 机实测 128K C1 39.2 / C4 63.2 tok/s</td>
+            </tr>
+            <tr>
+              <td><b>GLM-5.4</b><br />106 有效 LoopLM 槽</td>
+              <td>官方 MXFP8（1,105.8 GiB）</td>
+              <td>超 8 台预算（≤907 GiB），必选 16 台</td>
+              <td>16× DGX Spark（双岛 8 直连 TP16/EP8）</td>
+              <td>衍生 MXFP8 16 机 <b>1.032M 冷热全过</b>，C1 35–47 / C8 69.1 tok/s</td>
+            </tr>
+            <tr>
+              <td><b>Kimi K3.1 Pro</b><br />2.78T / 104B，896 专家</td>
+              <td>官方 MXFP4 专家 + BF16 公共层（1,454 GiB）</td>
+              <td>12 台无 KV 空间，需 16 台 + 8 路 OwnerCache</td>
+              <td>16× DGX Spark（双岛 8 直连 TP16）</td>
+              <td>衍生版 65K 全过（1M 近满窗未过）；SGLang C1 28–38 / Fast C32 118 tok/s</td>
+            </tr>
+            <tr>
+              <td><b>Qwen3.8-2.4T-A95B</b><br />2.4T / 95B 激活</td>
+              <td>官方 BF16（~4.8 TB）；<em>社区 W4A4 NVFP4（1,485 GB）</em></td>
+              <td>官方 BF16 超出桌面级边界</td>
+              <td>官方版需机柜；社区 4-bit 需 16× DGX Spark</td>
+              <td>仅完成社区版权重备份，无集群实机成绩</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 第二章 -->
+      <h2 class="chapter" id="ch2">二、16 台 DGX Spark 集群实战：机架、组网与裸金属引擎</h2>
+
+      <h3 class="section" id="ch2-rack">物理机架与双路供电</h3>
+      <p>16 机物理机架开源于 <a href="https://github.com/doge-rgb/spark16" target="_blank" rel="noopener noreferrer">doge-rgb/spark16</a>，全套 88 个零支撑打印件（约 5.87 kg 耐温 ASA/ABS，禁 PLA）适配 256 mm 桌面机，解耦为 4 座 4 层计算塔与 1 座交换机塔（统一高 334.4 mm，单机轻抬 6 mm 即可前向热抽换）。背部配套后置 4 通道 DAC 理线梳、CRS804 侧翼 R40 鞍座（保证 400G→2×200G 铜缆 &gt;40 mm 安全弯折）以及 4 座带 11 mm 镂空风道的 <code>ADP-240KB</code> 四联立式电源坞。供电通过 25° 倾斜支架托起 2 根 1U 12 口 <code>IEC C13</code> 机柜 PDU 分接两条独立墙面空开回路（每路满载 ~1.68 kW），各带 8 台节点与交换机冗余电源。</p>
+
+      <div class="figure-pair">
+        <figure>
+          <div class="fig-frame">
+            <img src="assets/fig2-rack-front.png" width="1865" height="1460" loading="lazy" alt="图 2：Spark16 v2 分体独立机塔（4 座计算塔 + 1 座交换机塔，顶高 334.4 mm）" />
+            <span class="fig-zoom-hint">点击放大</span>
+          </div>
+          <figcaption>图 2：Spark16 v2 分体独立机塔（4 座计算塔 + 1 座交换机塔，顶高 334.4 mm）</figcaption>
+        </figure>
+        <figure>
+          <div class="fig-frame">
+            <img src="assets/fig3-rack-rear.png" width="2032" height="1453" loading="lazy" alt="图 3：背部 DAC 理线梳、ADP-240KB 烟囱电源坞与双路 1U C13 PDU" />
+            <span class="fig-zoom-hint">点击放大</span>
+          </div>
+          <figcaption>图 3：背部 DAC 理线梳、ADP-240KB 烟囱电源坞与双路 1U C13 PDU</figcaption>
+        </figure>
+      </div>
+
+      <h3 class="section" id="ch2-network">双岛 200GbE 组网</h3>
+      <p>集群采用 2 台无上联的 <code>MikroTik CRS804-4DDQ-hRM</code>（各拆出 8×200GbE 带 A/B 两岛）加 8 根 200GbE QSFP56 跨岛直连铜缆，构成 1.6 Tb/s 单向（3.2 Tb/s 全双工）二分带宽的 <span class="math">K<sub>2</sub> &#x25A1; K<sub>8</sub></span> 拓扑。每台 GB10 的双口 ConnectX-7 跨接两条 PCIe Gen5 x4 链路，全群共 <b>32 个物理 200G 口 / 64 个逻辑 HCA</b>，双 rail 聚合实测 23.5 GB/s、16 B 单跳 RDMA 延迟 1.43 µs。仅 Rank 0 在 <code>127.0.0.1</code> 回环监听，控制机零权重落盘，五套 1M 权重只读共存于各节点 NVMe 并经 <code>fleet.lock</code> 互斥热切换。</p>
+
+      <figure>
+        <div class="fig-frame">
+          <img src="assets/fig4-network-topology.png" width="2220" height="1386" loading="lazy" alt="图 4：16 节点 DGX Spark 双岛 200GbE 物理拓扑与五模型部署架构" />
+          <span class="fig-zoom-hint">点击放大</span>
+        </div>
+        <figcaption>图 4：16 节点 DGX Spark 双岛 200GbE 物理拓扑与五模型部署架构</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>关键网络项</th>
+              <th>实测配置 / 数值</th>
+              <th>工程避坑与消融实证</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>CRS804 交换机端口</td>
+              <td>强制 <code>200G-baseCR4</code>，关自动协商</td>
+              <td>出厂自动协商起不来；管理口须与 <code>fabric</code> 桥隔离防 mDNS 串扰</td>
+            </tr>
+            <tr>
+              <td>RoCEv2 QP 参数</td>
+              <td><code>IBV_MTU_1024</code> + <code>gid_index=3</code></td>
+              <td>1500 B 以太网下写死 <code>IBV_MTU_4096</code> 会在交换机静默丢包</td>
+            </tr>
+            <tr>
+              <td>8 路 vs 7 路跨岛直连</td>
+              <td>必须 64/64 HCA 全 200G 在线</td>
+              <td>缺 1 根线产生 9.4× 桥接热点：Kimi 步时 129.9→148.6 ms；GLM-5.4 降 26%</td>
+            </tr>
+            <tr>
+              <td>控制面流量路径</td>
+              <td>&gt;99.999% 走有线 ConnectX-7</td>
+              <td>规避 Wi-Fi 百毫秒级抖动与重传卡顿</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="section" id="ch2-community">社区推理栈（SGLang / vLLM）</h3>
+      <p>社区 16 机部署脱敏代码开源于 <a href="https://github.com/doge-rgb/spark16-inference" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-inference</a>，采用“6 条上游 SM121 PR + SHA-256 只读热补丁 + 自定义 <code>libibverbs</code> 与 8 路 <code>OwnerCache</code>”三层架构，为 Kimi 每卡省出 13.47 GiB 显存并把 10 KiB AllReduce 从 ~320 µs 压至 44.3 µs。下表汇总四套主力 1M 模型在社区栈上的实测基线：</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>模型（来源与精度）</th>
+              <th>框架与并行</th>
+              <th>单流 Decode (Committed/Visible)</th>
+              <th>C=8 整批</th>
+              <th>长上下文实测状态</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>DeepSeek-V4.1-Flash-1214</b><br />社区 NVFP4 + Engram</td>
+              <td>SGLang 定制栈<br />TP16/EP8 + DSpark6</td>
+              <td><b>140.6 均 / 156.2 峰</b><br />Vis 178.7–194.2</td>
+              <td><b>343.5 tok/s</b><br />TTFT 555 ms</td>
+              <td><b>1.032M 全通</b>：冷 247.2 s / 热 1.89 s，三针全过</td>
+            </tr>
+            <tr>
+              <td><b>GLM-5.4-Uncensored</b><br />同格式衍生 MXFP8</td>
+              <td>SGLang 定制栈<br />TP16/EP8 + MTP-5</td>
+              <td><b>35.4 均 / 37.3 峰</b><br />Vis 43.4 / 47.4</td>
+              <td><b>69.1 tok/s</b><br />TTFT 1.34 s</td>
+              <td><b>1.032M 全通</b>：冷 2,792 s / 热 12.7 s，余量 47.4 GiB/卡</td>
+            </tr>
+            <tr>
+              <td><b>Kimi K3.1 Pro DERISKED-v2</b><br />同格式衍生 BF16+MXFP4</td>
+              <td>SGLang R6v4/R6v5<br />TP16/EP8 + DSpark8</td>
+              <td><b>28.2 长思考均</b><br />代码 37.6 (Vis 46.8)</td>
+              <td><b>49.9 tok/s</b><br /><em>（配置限 C8）</em></td>
+              <td>65K 冷 99.2 s / 热 0.53 s 全过；近 1M 于 112.6K 触发 VRM 85.5 °C 保护失败</td>
+            </tr>
+            <tr>
+              <td><b>NemoChonk-Flash-422B</b><br />官方原版 BF16+MXFP4</td>
+              <td>Mistral 修改版 vLLM<br />8 机 TP8 + MTP-3</td>
+              <td><b>30.4–43.6 E2E</b><br />Decode 31.4–51.3</td>
+              <td>未测</td>
+              <td>7.60M 物理 KV 池，权重 35.8 GiB/卡，双协议工具通过，满 1M 未测</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="section" id="ch2-spark16-fast">裸金属引擎 spark16-fast：直接写 CUDA</h3>
+      <p>为摆脱 SGLang 的 18 GiB 镜像、210–300 s 启动与 Python/拆图税，我们用纯 C++20、<code>sm_121a</code> CUDA 与 <code>libibverbs</code> 从零编写了 <b>15.3 MiB</b> 裸金属引擎 <a href="https://github.com/doge-rgb/spark16-fast" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-fast</a>。引擎手写零溢出 <code>m16n8k32</code> MoE 核（冷 DRAM 236–257 GB/s）、64-HCA 无锁 RDMA（14 KiB AR16 20.52 µs）、8 路 <code>OwnerCache</code> 与 Delta-Log KDA（955 KB/行），支持无损 BF16 / 在线 MXFP8 切换及贪婪与随机采样（<code>T=1.0, top_p=0.95</code>）双模式位精确树验证。实测它在系统工程与并发扩展上大幅领先，但单流开投机与冷预填仍有巨大优化空间：</p>
+
+      <figure>
+        <div class="fig-frame">
+          <img src="assets/fig5-stack-vs-baremetal.png" width="2220" height="1080" loading="lazy" alt="图 5：社区 SGLang 三层定制栈 vs 裸金属 spark16-fast 架构对比" />
+          <span class="fig-zoom-hint">点击放大</span>
+        </div>
+        <figcaption>图 5：社区 SGLang 三层定制栈 vs 裸金属 spark16-fast 架构对比</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>指标（Kimi K3.1 Pro DERISKED-v2）</th>
+              <th>spark16-fast<br />（在线 MXFP8）</th>
+              <th>spark16-fast<br />（无损 BF16）</th>
+              <th>SGLang 基线<br />（无损 BF16）</th>
+              <th>对比结论与口径</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>关闭投机 Decode（W=1, T=0）</td>
+              <td><b>19.01 tok/s</b> (52.3 ms)</td>
+              <td><b>16.20 tok/s</b> (62 ms)</td>
+              <td>12.50 tok/s (80.0 ms)</td>
+              <td>纯 Decode 快 <b>1.52× / 1.30×</b></td>
+            </tr>
+            <tr>
+              <td>单流质量 4 题 E2E（代码/数学/中文/工具）</td>
+              <td><b>43.1</b> / <b>37.3</b> / <b>20.2</b> / 21.5</td>
+              <td>未测</td>
+              <td>37.3 / 32.8 / 16.1 / <b>23.8</b></td>
+              <td>0.90×–1.25×；短首字落后（637–1,039 vs 408–826 ms）</td>
+            </tr>
+            <tr>
+              <td>长思考 3 题均值（W=8，1K vs 3K 输出）</td>
+              <td><b>28.53</b> <em>(随机 28.43)</em></td>
+              <td>32.25 <em>(独立测)</em></td>
+              <td>28.05 <em>(不支持随机)</em></td>
+              <td>约 1.02×；贪婪+随机 6 组达成 <code>W=1==W=8</code> 一致</td>
+            </tr>
+            <tr>
+              <td>并发整批（C=4 / C=8 / C=16 / C=32）</td>
+              <td><b>49.3 / 60.1 / 87.4 / 118.0</b></td>
+              <td>C16 短批 <b>103.2</b></td>
+              <td>46.0 / 49.9 / 未测 / 未测</td>
+              <td>C32 达 SGLang C8 峰值的 <b>2.36×</b>（注：reasoning 吞吐，Fast C8 TTFT 较慢）</td>
+            </tr>
+            <tr>
+              <td>8K / 32K 冷 Prefill &amp; 换问 TTFT</td>
+              <td>冷 405 / 401 tok/s<br />换问 <b>373 ms</b> / 20.8 s</td>
+              <td>65K 历史 158.5</td>
+              <td>冷 <b>604 / 648</b> tok/s<br />换问 537 / <b>547 ms</b></td>
+              <td>冷读仅 62%–67%；8K 首非空快 1.44×（首正文 15.8s）；32K 遇快照悬崖</td>
+            </tr>
+            <tr>
+              <td>冷启动 / 常驻余量 / 产物体积 / AR16</td>
+              <td><b>31.0 s</b> / <b>8.9–10.2G</b> / <b>15.3M</b> / <b>20.5 µs</b></td>
+              <td><b>31.6 s</b> / <b>8.8G</b> / <b>15.3M</b> / <b>20.5 µs</b></td>
+              <td>210–300 s / 5.1G / ~18G / 44.3 µs</td>
+              <td>启动快 <b>6.8–9.7×</b>，多留 3.8–5.1 GiB；观测 VRM 74.8–78.4 °C</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure>
+        <div class="fig-frame">
+          <img src="assets/fig6-spark16-fast-benchmark.png" width="2220" height="1170" loading="lazy" alt="图 6：spark16-fast 相对 SGLang 基线实测倍率与尚未释放的优化空间" />
+          <span class="fig-zoom-hint">点击放大</span>
+        </div>
+        <figcaption>图 6：spark16-fast 相对 SGLang 基线实测倍率与尚未释放的优化空间</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>状态</th>
+              <th>优化模块</th>
+              <th>当前源码现状 / 卡点</th>
+              <th>已兑现结果 / 未测 Roofline 目标</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>已优化</b></td>
+              <td>底座、核、通信与状态</td>
+              <td>零 Python <code>pread</code>、<code>sm_121a</code> 核、64-HCA 无锁 RDMA、<code>WholePassGraph(M≤32)</code> 共享专家重叠、OwnerCache + Delta-Log KDA</td>
+              <td>实测：31 s 启动、236–257 GB/s 带宽核、20.5 µs AR16、C32 118 tok/s、双模式位精确验证</td>
+            </tr>
+            <tr>
+              <td><b>未优化 P0</b></td>
+              <td>冷 Prefill 切 EP16+SP16</td>
+              <td>当前 <code>part16</code> 为 <code>EP8×MoE-TP2</code> 导致 <code>use_sp16=false</code> 全员重复算；EP16 原型含逐层 D2H 同步与 CPU 组包</td>
+              <td>目标：65K 逻辑 MoE 通信 ~61.6 GB/卡，BF16 冷读 401 → <b>6,000–6,800 tok/s（未测）</b></td>
+            </tr>
+            <tr>
+              <td><b>未优化 P0</b></td>
+              <td>32K 换问快照悬崖</td>
+              <td><code>kParkInterval=8192</code> 粗粒度快照，换问绕开 32,704 后退至 24,576 重算 8,195 tok（~20.4 s）</td>
+              <td>改进：保留远端 8K 稀疏快照 + 文档/消息边界定向快照与尾部加密 → 压回亚秒级</td>
+            </tr>
+            <tr>
+              <td><b>未优化 P1</b></td>
+              <td>单步延迟与投机接受率</td>
+              <td>419 次通信（W8 112 KiB 超 28 KiB 2 跳阈值）+ GPU-CPU Doorbell 串行（禁直写 NIC MMIO）+ 分立图；r9 均接受仅 2.76 tok（步时 101 ms）</td>
+              <td>目标：无损 M=1 下限 ~38.2 ms；若步时压至 ~64 ms 且接受达 4.5–6.5 → <b>70–102 tok/s（未测）</b></td>
+            </tr>
+            <tr>
+              <td><b>未优化 P2</b></td>
+              <td>高并发摊薄（C64–256）</td>
+              <td>Dense 拐点 M≈437，MXFP4 理想单专家 M_e≈232（C256 均 36.6 行/专家，主靠权重摊薄与专家复用）</td>
+              <td>s16sim 预测短上下文（≤4.1K）<b>816–2,623 tok/s（未测）</b>，受 KV 切分、8.52G KDA 与 VRM 约束</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 第三章 -->
+      <h2 class="chapter" id="ch3">三、单机对决：Mac vs RTX Spark</h2>
+
+      <h3 class="section" id="ch3-engines">自研单机引擎：superfast 与 superfast-blackwell</h3>
+      <p>为测出 Apple Silicon 与单机 Blackwell 的真实上限，我们在三台单机上分别手写了零框架推理引擎。Mac 端 <a href="https://github.com/doge-rgb/superfast" target="_blank" rel="noopener noreferrer">superfast</a>（<code>main</code> 适配 M3 Ultra 512G，<a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-128g-bf16-ll12" target="_blank" rel="noopener noreferrer">M5 Max 分支</a>适配 128G 笔记本）基于 Metal 4.1 与逐位可逆 <code>LL12</code> 压缩（12.13 bit/weight，0-bit 误差），并在 M5 128G 上靠外置 CPU <code>mmap</code> PLE 绕开 80.64 GiB 单缓冲上限。Blackwell 端 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell</a> 以纯 CUDA <code>sm_121a</code> 托管 Qwen4 1M，而该机日常官方原生主力则运行 <code>NemoChonk-Nano-95B</code>（58.98 GiB，C1 20–32 / C8 121 tok/s）。</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>平台与自研引擎</th>
+              <th>对比社区基线</th>
+              <th>冷启动</th>
+              <th>单流 E2E / 代码解码</th>
+              <th>并发与长文换问亮点</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>M3 Ultra 512G</b><br /><a href="https://github.com/doge-rgb/superfast" target="_blank" rel="noopener noreferrer">superfast (main)</a></td>
+              <td>oMLX 0.8.9<br />同满血 BF16 1M</td>
+              <td><b>10.0 s</b> vs 41.0 s<br />（快 4.10×）</td>
+              <td>新写 Python <b>187.2</b> vs 92.2<br />代码重构 <b>969</b> vs 194 tok/s</td>
+              <td>64 槽热并发 <b>907.7 tok/s</b>（oMLX &gt;40 拒单）；146.6K 换问 <b>140 ms</b>（快 23.9×）</td>
+            </tr>
+            <tr>
+              <td><b>M5 Max 128G</b><br /><a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-128g-bf16-ll12" target="_blank" rel="noopener noreferrer">superfast (M5 分支)</a></td>
+              <td>oMLX 0.8.5 (MTP)<br />同满血 BF16 1M</td>
+              <td><b>4.42 s</b> vs 18.24 s<br />（快 4.13×）</td>
+              <td>问答 <b>54.0</b> vs 27.2（2.0×）<br />代码重命名 <b>218.4</b> vs 48.7</td>
+              <td>中文 C8 <b>107.4</b> vs 60.4（TTFT 快 16.3×）；冷 Prefill 偏慢（798–949 vs ~2,050）</td>
+            </tr>
+            <tr>
+              <td><b>RTX Spark N1X 120G</b><br /><a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell</a></td>
+              <td>Basalt 0.10.0<br />同 NVFP4 1M</td>
+              <td><b>1.63 s</b> vs 23.96 s<br />（快 14.7×）</td>
+              <td>单流均 <b>210.5</b> vs 121.8（1.73×）<br />代码重命名 <b>758.4</b> vs 259.0</td>
+              <td>C64 整批 <b>632.5</b> vs 217.2（2.91×）；32K 换问 <b>45.9 ms</b> vs 9,988 ms（快 217.5×）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="section" id="ch3-vs">跨设备 80 请求横评与架构优劣</h3>
+      <p>在 M5 Max 128G 与 RTX Spark N1X 120G 上跑完完全对齐的 80 请求套件（DFlash2、T=0，整机系统横评，完整数据见 <a href="https://github.com/doge-rgb/superfast-blackwell/blob/8d73939/bench/results/m5_horizontal/BENCHMARK_VS_M5_MAX_128G.md" target="_blank" rel="noopener noreferrer">横评报告</a>）后，两类架构的分工极为清晰。M5 Max 靠 614 GB/s 带宽（N1X 实测机为 256-bit 273.1 GB/s）在 8-bit 英文单流与 Story 上正面反超 N1X 4-bit，而 Blackwell 靠原生 <code>mxf4nvf4</code> Tensor Core、164K 紧凑草稿头与文档边界快照在冷读、高并发与换问上全面领先。</p>
+
+      <figure>
+        <div class="fig-frame">
+          <img src="assets/fig7-mac-vs-blackwell.png" width="2220" height="1170" loading="lazy" alt="图 7：Apple Silicon vs NVIDIA Blackwell 微架构分工与同题 80 请求实测" />
+          <span class="fig-zoom-hint">点击放大</span>
+        </div>
+        <figcaption>图 7：Apple Silicon vs NVIDIA Blackwell 微架构分工与同题 80 请求实测</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>80 请求对齐项（DFlash2，T=0）</th>
+              <th>RTX Spark N1X<br />NVFP4 + INT8 KV</th>
+              <th>M5 Max 128G<br />MLX-8bit + BF16</th>
+              <th>M5 Max 128G<br />Full BF16 LL12</th>
+              <th>Spark 4-bit 相对<br />M5 8-bit / BF16</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>中文 <code>llm/C1</code> · E2E / TTFT</td>
+              <td><b>160.2</b> / <b>56.8 ms</b></td>
+              <td>133.7 / 68.6 ms</td>
+              <td>54.0 / 186.9 ms</td>
+              <td>1.20× / 2.97×</td>
+            </tr>
+            <tr>
+              <td>英文 <code>sf/C1</code> &amp; <code>Story</code> · E2E</td>
+              <td>113.8 / 101.1</td>
+              <td><b>131.4 / 125.8</b></td>
+              <td>53.7 / 47.8</td>
+              <td><b>M5 8-bit 反超 1.15×–1.24×</b></td>
+            </tr>
+            <tr>
+              <td><code>Code Rename</code> · E2E / Decode</td>
+              <td><b>669.2 / 757.1</b></td>
+              <td>281.4 / 318.5</td>
+              <td>181.8 / 218.4</td>
+              <td><b>2.38×</b> / 3.68×</td>
+            </tr>
+            <tr>
+              <td>中文 <code>C2 / C4 / C8</code> 整批（中位 TTFT）</td>
+              <td><b>209 / 293 / 288</b><br />(73 / 71 / 80 ms)</td>
+              <td>175 / 221 / 261<br />(<b>42 / 43 / 76 ms</b>)</td>
+              <td>65 / 87 / 107<br />(106 / 110 / 126 ms)</td>
+              <td>吞吐 Spark 胜；中文中位 TTFT M5 8-bit 胜</td>
+            </tr>
+            <tr>
+              <td>全冷 <code>C16</code> 中文 / 混合整批</td>
+              <td><b>431.7 / 394.4</b></td>
+              <td>342.9 / 303.0</td>
+              <td>130.4 / 115.8</td>
+              <td><b>1.26×–1.30×</b> / 3.31×–3.41×</td>
+            </tr>
+            <tr>
+              <td><code>127.5K</code> 冷读 / 换问 / 原样重问</td>
+              <td><b>35.0 s</b> / <b>56.8 ms</b> / <b>1.56 ms</b></td>
+              <td>126.6 s / 202.0 ms / 2.87 ms</td>
+              <td>159.7 s / 325.3 ms / 3.67 ms</td>
+              <td>冷读快 <b>3.62×</b>，换问快 <b>3.56×</b>（26 vs 90 tok）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>设备路线</th>
+              <th>核心优势（擅长什么）</th>
+              <th>硬伤（不擅长什么）</th>
+              <th>最佳定位</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>Apple Silicon</b><br />M5 Max / M3 Ultra</td>
+              <td>高统一内存带宽（614 / 819 GB/s）、单机 512G 免跨机同步、静音便携、原生 BF16+LL12 零损流畅</td>
+              <td>低比特靠寄存器反量化、长文冷读 Prefill 慢 3–4×、单机容量仍有上限</td>
+              <td>个人日常主力、高精度 BF16 单机、高前缀复用 Agent</td>
+            </tr>
+            <tr>
+              <td><b>Blackwell Spark</b><br />RTX N1X / DGX Spark</td>
+              <td>原生 <code>mxf4/mxf8</code> Tensor Core、CUDA 生态、长文冷读与高并发强、DGX 标配双口 200GbE RoCEv2 可扩 4–16 机</td>
+              <td>单机带宽偏低（273 GB/s 档）、单台仅 120–128G、紧凑机身满载受 VRM 85.5 °C 约束</td>
+              <td>原生 MXFP4/MXFP8 模型、长文/代码重负载、4–16 机大集群</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>多机紧耦合 TP 务必选择带 200GbE ConnectX-7 的 DGX Spark：我们在 <code>1laptop+1dgx</code> 中实测 Wi-Fi 7 下 TP=2 光通信就耗 1,104 ms/token（上限 0.91 tok/s），且被测 GX10 固件关闭了 USB4（<code>_STA=0</code>）无法 USB-C 组网。（注：Apple 另提供 Thunderbolt RDMA 与 MLX 分布式方案，可针对小规模 Mac 集群单独评估。）</p>
+
+      <h3 class="section" id="ch3-buy">最终采购建议</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>跑什么模型</th>
+              <th>用什么精度（官方原生主线）</th>
+              <th>建议买几台什么设备</th>
+              <th>实测参考速度</th>
+              <th>一句话结论</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>Qwen4-35B-A3B</b></td>
+              <td>官方 BF16（<code>LL12</code> + 外置 PLE）</td>
+              <td><b>1× MacBook Pro M5 Max 128G</b></td>
+              <td>C1 54–218 / C8 107</td>
+              <td>便携零损个人主力</td>
+            </tr>
+            <tr>
+              <td><b>NemoChonk-Nano-95B</b><br />Muse-30B</td>
+              <td>官方 MXFP8+MXFP4 / QAT NVFP4</td>
+              <td><b>1× RTX Spark N1X</b> 或 <b>1× DGX Spark</b></td>
+              <td>C1 20–32 / C8 121</td>
+              <td>桌面低比特全能单机</td>
+            </tr>
+            <tr>
+              <td><b>Qwen4-35B</b> / <b>GLM-5.3-Flash</b></td>
+              <td>官方 BF16 / 官方 FP8</td>
+              <td><b>1× Mac Studio M3 Ultra 512G</b></td>
+              <td>C1 115–969 / 64 槽 908</td>
+              <td>静音大内存单机旗舰</td>
+            </tr>
+            <tr>
+              <td><b>DeepSeek-V4.1-Flash</b><br />GLM-5.3-Flash</td>
+              <td>官方 FP8+FP4（盘读 Engram）</td>
+              <td><b>4× DGX Spark</b>（无交换机直连环）</td>
+              <td>C1 50–68 / 993K 通过</td>
+              <td>零交换机入门 1M 集群</td>
+            </tr>
+            <tr>
+              <td><b>NemoChonk-422B</b><br />GLM-5.3 753B / Ergo</td>
+              <td>官方 BF16+MXFP4 / FP8 / MXFP4</td>
+              <td><b>8× DGX Spark + 1× CRS804</b></td>
+              <td>C1 30–51 / 7.6M 池</td>
+              <td>单交换域黄金甜点集群</td>
+            </tr>
+            <tr>
+              <td><b>GLM-5.4</b> / <b>Kimi K3.1 Pro</b></td>
+              <td>官方 MXFP8 / 官方 MXFP4+BF16</td>
+              <td><b>16× DGX Spark + 2× CRS804 + 8 DAC</b></td>
+              <td>GLM 1.032M 全通；Kimi C32 118</td>
+              <td>万亿级桌面旗舰唯一解</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 第四章 -->
+      <h2 class="chapter" id="ch4">四、写在最后：本地算力与两个悖论</h2>
+      <p>把百 B 到 2.78T 的原生模型搬回书桌，意义从来不只是省下 API 账单，而是把离线可用、权重自主的认知底座握在自己手里。但桌面级本地算力的自由窗口未必长久——随着去除安全护栏的本地“破甲”模型开始被用于网络攻击等黑客用途，政府未来大概率会对高密度本地算力与离线权重施加监管甚至限制。</p>
+
+      <figure>
+        <div class="fig-frame">
+          <img src="assets/fig8-two-paradoxes.png" width="2220" height="780" loading="lazy" alt="图 8：本地算力演进背后的两重结构性张力" />
+          <span class="fig-zoom-hint">点击放大</span>
+        </div>
+        <figcaption>图 8：本地算力演进背后的两重结构性张力</figcaption>
+      </figure>
+
+      <div class="paradox-grid">
+        <section class="paradox-card">
+          <h3 id="ch4-paradox1">智能平权与人类安全的悖论</h3>
+          <p>AI 的生产能力与破坏能力高度同源，越开放，安全风险越大；越封闭，智能垄断越深。开源若失控，网络攻击与生物武器研发的门槛可能骤降，极少数人就能威胁全人类的安全；闭源若胜出，少数企业就将独占筛选「婆罗门」的权力，普通人再聪明、再努力，也只能在被分配的阶层内竞争。我们在本文讨论的所有效率突破，都在同步拉低这两道完全相反的门槛。</p>
+        </section>
+        <section class="paradox-card secondary">
+          <h3 id="ch4-paradox2">AI 经济正在摆脱对大众的依赖</h3>
+          <p>AI 消费算力、调用 AI、制造机器人、扩建数据中心，国家与资本之间的竞争为这一循环持续提供需求。大众可能先失去作为生产者的议价权，再失去作为消费者的重要性。在硬件与制度窗口尚在之时，看懂全栈边界并持有属于自己的可控算力，或许是普通人能留给自己的最务实底牌。</p>
+        </section>
+      </div>
+
+      <hr class="repo-divider" />
+
+      <h3 class="section" id="repos">相关开源仓库</h3>
+      <div class="repo-grid">
+        <a class="repo-card" href="https://github.com/doge-rgb/superfast" target="_blank" rel="noopener noreferrer">
+          <div class="repo-title"><span>doge-rgb/superfast (main)</span><span>↗</span></div>
+          <div class="repo-desc">M3 Ultra 512G 原生 Metal 4.1 引擎与 oMLX 对比数据</div>
+        </a>
+        <a class="repo-card" href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-128g-bf16-ll12" target="_blank" rel="noopener noreferrer">
+          <div class="repo-title"><span>doge-rgb/superfast (M5 Max 分支)</span><span>↗</span></div>
+          <div class="repo-desc">SFPACK02 外置 PLE、行主序 LL12 与 80 请求跨设备基准</div>
+        </a>
+        <a class="repo-card" href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">
+          <div class="repo-title"><span>doge-rgb/superfast-blackwell</span><span>↗</span></div>
+          <div class="repo-desc">RTX Spark N1X 裸金属 CUDA 引擎、vs Basalt 与 vs M5 Max 完整评测</div>
+        </a>
+        <a class="repo-card" href="https://github.com/doge-rgb/spark16-fast" target="_blank" rel="noopener noreferrer">
+          <div class="repo-title"><span>doge-rgb/spark16-fast</span><span>↗</span></div>
+          <div class="repo-desc">16 节点 DGX Spark 裸金属 CUDA/RoCEv2 引擎与 Roofline 分析</div>
+        </a>
+        <a class="repo-card" href="https://github.com/doge-rgb/spark16" target="_blank" rel="noopener noreferrer">
+          <div class="repo-title"><span>doge-rgb/spark16</span><span>↗</span></div>
+          <div class="repo-desc">Spark16 v2 3D 打印机架、DAC 理线与双 1U PDU 全套 STL/3MF</div>
+        </a>
+        <a class="repo-card" href="https://github.com/doge-rgb/spark16-inference" target="_blank" rel="noopener noreferrer">
+          <div class="repo-title"><span>doge-rgb/spark16-inference</span><span>↗</span></div>
+          <div class="repo-desc">16 机双岛社区推理栈（SGLang 定制栈 + Verbs）脱敏代码与 1M 基准</div>
+        </a>
+      </div>
+    </main>
+
+    <aside class="toc-aside" aria-label="文章目录">
+      <div class="toc-title">目录导航</div>
+      <ul class="toc-list" id="desktop-toc-list"></ul>
+    </aside>
+  </div>
+
+  <footer>
+    <span>大模型本地推理全栈指北 · Hosted via GitHub Pages</span>
+    <a href="https://github.com/doge-rgb/spark16-inference" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-inference</a>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="图片放大预览">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="关闭预览">&times;</button>
+    <img id="lightbox-img" src="" alt="" />
+    <div class="lightbox-caption" id="lightbox-caption"></div>
+  </div>
+
+  <script>
+    (function () {
+      const tocItems = [
+        { id: "ch1", label: "一、只跑官方原生精度", sub: false },
+        { id: "ch2", label: "二、16 台 DGX Spark 集群实战", sub: false },
+        { id: "ch2-rack", label: "物理机架与双路供电", sub: true },
+        { id: "ch2-network", label: "双岛 200GbE 组网", sub: true },
+        { id: "ch2-community", label: "社区推理栈（SGLang / vLLM）", sub: true },
+        { id: "ch2-spark16-fast", label: "裸金属引擎 spark16-fast", sub: true },
+        { id: "ch3", label: "三、单机对决：Mac vs RTX Spark", sub: false },
+        { id: "ch3-engines", label: "superfast 与 superfast-blackwell", sub: true },
+        { id: "ch3-vs", label: "跨设备 80 请求横评与架构优劣", sub: true },
+        { id: "ch3-buy", label: "最终采购建议", sub: true },
+        { id: "ch4", label: "四、本地算力与两个悖论", sub: false },
+        { id: "ch4-paradox1", label: "智能平权与人类安全的悖论", sub: true },
+        { id: "ch4-paradox2", label: "AI 经济正在摆脱对大众的依赖", sub: true },
+        { id: "repos", label: "相关开源仓库", sub: false }
+      ];
+
+      function populateToc(ul) {
+        if (!ul) return;
+        tocItems.forEach((item) => {
+          const li = document.createElement("li");
+          if (item.sub) li.className = "toc-sub";
+          const a = document.createElement("a");
+          a.href = "#" + item.id;
+          a.textContent = item.label;
+          a.dataset.target = item.id;
+          li.appendChild(a);
+          ul.appendChild(li);
+        });
+      }
+
+      const desktopToc = document.getElementById("desktop-toc-list");
+      const mobileToc = document.getElementById("mobile-toc-list");
+      populateToc(desktopToc);
+      populateToc(mobileToc);
+
+      // Mobile TOC toggle
+      const tocToggle = document.getElementById("toc-toggle");
+      const mobileTocPanel = document.getElementById("mobile-toc");
+      if (tocToggle && mobileTocPanel) {
+        tocToggle.addEventListener("click", () => {
+          const isOpen = mobileTocPanel.classList.toggle("open");
+          tocToggle.setAttribute("aria-expanded", String(isOpen));
+        });
+        mobileTocPanel.querySelectorAll("a").forEach((link) => {
+          link.addEventListener("click", () => {
+            mobileTocPanel.classList.remove("open");
+            tocToggle.setAttribute("aria-expanded", "false");
+          });
+        });
+      }
+
+      // Reading progress & active TOC section
+      const progressBar = document.getElementById("progress-bar");
+      const desktopLinks = Array.from(desktopToc ? desktopToc.querySelectorAll("a") : []);
+      const sections = tocItems
+        .map((i) => document.getElementById(i.id))
+        .filter(Boolean);
+
+      function onScroll() {
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docHeight > 0 ? Math.min(100, Math.max(0, (window.scrollY / docHeight) * 100)) : 0;
+        if (progressBar) progressBar.style.width = pct.toFixed(1) + "%";
+
+        let activeId = sections[0]?.id || "";
+        const offset = window.scrollY + 120;
+        for (const sec of sections) {
+          if (sec.offsetTop <= offset) activeId = sec.id;
+        }
+        desktopLinks.forEach((a) => {
+          a.classList.toggle("active", a.dataset.target === activeId);
+        });
+      }
+      window.addEventListener("scroll", onScroll, { passive: true });
+      onScroll();
+
+      // Theme toggle (default light for crisp diagram contrast)
+      const themeBtn = document.getElementById("theme-toggle");
+      const savedTheme = localStorage.getItem("guide-theme");
+      if (savedTheme === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+        if (themeBtn) themeBtn.textContent = "浅色";
+      }
+      if (themeBtn) {
+        themeBtn.addEventListener("click", () => {
+          const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+          if (isDark) {
+            document.documentElement.removeAttribute("data-theme");
+            localStorage.setItem("guide-theme", "light");
+            themeBtn.textContent = "深色";
+          } else {
+            document.documentElement.setAttribute("data-theme", "dark");
+            localStorage.setItem("guide-theme", "dark");
+            themeBtn.textContent = "浅色";
+          }
+        });
+      }
+
+      // Lightbox
+      const lightbox = document.getElementById("lightbox");
+      const lightboxImg = document.getElementById("lightbox-img");
+      const lightboxCaption = document.getElementById("lightbox-caption");
+      const lightboxClose = document.getElementById("lightbox-close");
+
+      function openLightbox(src, alt, caption) {
+        lightboxImg.src = src;
+        lightboxImg.alt = alt || "";
+        lightboxCaption.textContent = caption || alt || "";
+        lightbox.classList.add("open");
+        document.body.style.overflow = "hidden";
+      }
+
+      function closeLightbox() {
+        lightbox.classList.remove("open");
+        document.body.style.overflow = "";
+      }
+
+      document.querySelectorAll("figure .fig-frame").forEach((frame) => {
+        frame.addEventListener("click", () => {
+          const img = frame.querySelector("img");
+          const cap = frame.parentElement?.querySelector("figcaption");
+          if (img) openLightbox(img.src, img.alt, cap?.textContent || "");
+        });
+      });
+
+      lightbox.addEventListener("click", (e) => {
+        if (e.target === lightbox || e.target === lightboxClose) closeLightbox();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && lightbox.classList.contains("open")) closeLightbox();
+      });
+    })();
+  </script>
+</body>
+</html>
