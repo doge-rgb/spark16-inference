@@ -176,29 +176,13 @@
 
     /* Hero */
     .hero {
-      padding-bottom: 1.8rem;
-      margin-bottom: 2.2rem;
+      padding-bottom: 1.5rem;
+      margin-bottom: 2.1rem;
       border-bottom: 1px solid var(--border);
     }
 
-    .hero-eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.78rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--accent);
-      background: var(--accent-soft);
-      border: 1px solid var(--accent-border);
-      padding: 0.24rem 0.7rem;
-      border-radius: 999px;
-      margin-bottom: 1rem;
-    }
-
     .hero h1 {
-      margin: 0 0 1rem;
+      margin: 0 0 0.85rem;
       font-size: clamp(1.9rem, 3.6vw, 2.65rem);
       line-height: 1.2;
       font-weight: 800;
@@ -207,25 +191,10 @@
     }
 
     .hero-lead {
-      margin: 0 0 1.25rem;
+      margin: 0;
       font-size: 1.06rem;
       line-height: 1.78;
       color: var(--text-secondary);
-    }
-
-    .meta-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-
-    .meta-chip {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 0.24rem 0.68rem;
-      border-radius: 999px;
     }
 
     /* Headings */
@@ -725,15 +694,8 @@
       </nav>
 
       <header class="hero">
-        <div class="hero-eyebrow">Local LLM Full-Stack Field Guide</div>
         <h1>大模型本地推理全栈指北</h1>
         <p class="hero-lead">本文整理自我们同时运维 3 台本地单机（Mac Studio M3 Ultra 512G、MacBook Pro M5 Max 128G、RTX Spark N1X 120G）与 1 套 16 台 DGX Spark 集群的实测笔记。</p>
-        <div class="meta-chips">
-          <span class="meta-chip">只跑官方原生精度</span>
-          <span class="meta-chip">16× DGX Spark · 双岛 200GbE</span>
-          <span class="meta-chip">8 张实测架构与渲染图</span>
-          <span class="meta-chip">9 张对比与选型表</span>
-        </div>
       </header>
 
       <!-- 第一章 -->
@@ -818,21 +780,21 @@
             </tr>
             <tr>
               <td><b>GLM-5.4</b><br />106 有效 LoopLM 槽</td>
-              <td>官方 MXFP8（1,105.8 GiB）</td>
+              <td>官方 MXFP8（1105.8 GiB）</td>
               <td>超 8 台预算（≤907 GiB），必选 16 台</td>
               <td>16× DGX Spark（双岛 8 直连 TP16/EP8）</td>
               <td>衍生 MXFP8 16 机 <b>1.032M 冷热全过</b>，C1 35–47 / C8 69.1 tok/s</td>
             </tr>
             <tr>
               <td><b>Kimi K3.1 Pro</b><br />2.78T / 104B，896 专家</td>
-              <td>官方 MXFP4 专家 + BF16 公共层（1,454 GiB）</td>
+              <td>官方 MXFP4 专家 + BF16 公共层（1454 GiB）</td>
               <td>12 台无 KV 空间，需 16 台 + 8 路 OwnerCache</td>
               <td>16× DGX Spark（双岛 8 直连 TP16）</td>
               <td>衍生版 65K 全过（1M 近满窗未过）；SGLang C1 28–38 / Fast C32 118 tok/s</td>
             </tr>
             <tr>
               <td><b>Qwen3.8-2.4T-A95B</b><br />2.4T / 95B 激活</td>
-              <td>官方 BF16（~4.8 TB）；<em>社区 W4A4 NVFP4（1,485 GB）</em></td>
+              <td>官方 BF16（~4.8 TB）；<em>社区 W4A4 NVFP4（1485 GB）</em></td>
               <td>官方 BF16 超出桌面级边界</td>
               <td>官方版需机柜；社区 4-bit 需 16× DGX Spark</td>
               <td>仅完成社区版权重备份，无集群实机成绩</td>
@@ -936,7 +898,7 @@
               <td>SGLang 定制栈<br />TP16/EP8 + MTP-5</td>
               <td><b>35.4 均 / 37.3 峰</b><br />Vis 43.4 / 47.4</td>
               <td><b>69.1 tok/s</b><br />TTFT 1.34 s</td>
-              <td><b>1.032M 全通</b>：冷 2,792 s / 热 12.7 s，余量 47.4 GiB/卡</td>
+              <td><b>1.032M 全通</b>：冷 2792 s / 热 12.7 s，余量 47.4 GiB/卡</td>
             </tr>
             <tr>
               <td><b>Kimi K3.1 Pro DERISKED-v2</b><br />同格式衍生 BF16+MXFP4</td>
@@ -991,7 +953,7 @@
               <td><b>43.1</b> / <b>37.3</b> / <b>20.2</b> / 21.5</td>
               <td>未测</td>
               <td>37.3 / 32.8 / 16.1 / <b>23.8</b></td>
-              <td>0.90×–1.25×；短首字落后（637–1,039 vs 408–826 ms）</td>
+              <td>0.90×–1.25×；短首字落后（637–1039 vs 408–826 ms）</td>
             </tr>
             <tr>
               <td>长思考 3 题均值（W=8，1K vs 3K 输出）</td>
@@ -1054,12 +1016,12 @@
               <td><b>未优化 P0</b></td>
               <td>冷 Prefill 切 EP16+SP16</td>
               <td>当前 <code>part16</code> 为 <code>EP8×MoE-TP2</code> 导致 <code>use_sp16=false</code> 全员重复算；EP16 原型含逐层 D2H 同步与 CPU 组包</td>
-              <td>目标：65K 逻辑 MoE 通信 ~61.6 GB/卡，BF16 冷读 401 → <b>6,000–6,800 tok/s（未测）</b></td>
+              <td>目标：65K 逻辑 MoE 通信 ~61.6 GB/卡，BF16 冷读 401 → <b>6000–6800 tok/s（未测）</b></td>
             </tr>
             <tr>
               <td><b>未优化 P0</b></td>
               <td>32K 换问快照悬崖</td>
-              <td><code>kParkInterval=8192</code> 粗粒度快照，换问绕开 32,704 后退至 24,576 重算 8,195 tok（~20.4 s）</td>
+              <td><code>kParkInterval=8192</code> 粗粒度快照，换问绕开 32704 后退至 24576 重算 8195 tok（~20.4 s）</td>
               <td>改进：保留远端 8K 稀疏快照 + 文档/消息边界定向快照与尾部加密 → 压回亚秒级</td>
             </tr>
             <tr>
@@ -1072,7 +1034,7 @@
               <td><b>未优化 P2</b></td>
               <td>高并发摊薄（C64–256）</td>
               <td>Dense 拐点 M≈437，MXFP4 理想单专家 M_e≈232（C256 均 36.6 行/专家，主靠权重摊薄与专家复用）</td>
-              <td>s16sim 预测短上下文（≤4.1K）<b>816–2,623 tok/s（未测）</b>，受 KV 切分、8.52G KDA 与 VRM 约束</td>
+              <td>s16sim 预测短上下文（≤4.1K）<b>816–2623 tok/s（未测）</b>，受 KV 切分、8.52G KDA 与 VRM 约束</td>
             </tr>
           </tbody>
         </table>
@@ -1108,14 +1070,14 @@
               <td>oMLX 0.8.5 (MTP)<br />同满血 BF16 1M</td>
               <td><b>4.42 s</b> vs 18.24 s<br />（快 4.13×）</td>
               <td>问答 <b>54.0</b> vs 27.2（2.0×）<br />代码重命名 <b>218.4</b> vs 48.7</td>
-              <td>中文 C8 <b>107.4</b> vs 60.4（TTFT 快 16.3×）；冷 Prefill 偏慢（798–949 vs ~2,050）</td>
+              <td>中文 C8 <b>107.4</b> vs 60.4（TTFT 快 16.3×）；冷 Prefill 偏慢（798–949 vs ~2050）</td>
             </tr>
             <tr>
               <td><b>RTX Spark N1X 120G</b><br /><a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell</a></td>
               <td>Basalt 0.10.0<br />同 NVFP4 1M</td>
               <td><b>1.63 s</b> vs 23.96 s<br />（快 14.7×）</td>
               <td>单流均 <b>210.5</b> vs 121.8（1.73×）<br />代码重命名 <b>758.4</b> vs 259.0</td>
-              <td>C64 整批 <b>632.5</b> vs 217.2（2.91×）；32K 换问 <b>45.9 ms</b> vs 9,988 ms（快 217.5×）</td>
+              <td>C64 整批 <b>632.5</b> vs 217.2（2.91×）；32K 换问 <b>45.9 ms</b> vs 9988 ms（快 217.5×）</td>
             </tr>
           </tbody>
         </table>
@@ -1217,7 +1179,7 @@
         </table>
       </div>
 
-      <p>多机紧耦合 TP 务必选择带 200GbE ConnectX-7 的 DGX Spark：我们在 <code>1laptop+1dgx</code> 中实测 Wi-Fi 7 下 TP=2 光通信就耗 1,104 ms/token（上限 0.91 tok/s），且被测 GX10 固件关闭了 USB4（<code>_STA=0</code>）无法 USB-C 组网。（注：Apple 另提供 Thunderbolt RDMA 与 MLX 分布式方案，可针对小规模 Mac 集群单独评估。）</p>
+      <p>多机紧耦合 TP 务必选择带 200GbE ConnectX-7 的 DGX Spark：我们在 <code>1laptop+1dgx</code> 中实测 Wi-Fi 7 下 TP=2 光通信就耗 1104 ms/token（上限 0.91 tok/s），且被测 GX10 固件关闭了 USB4（<code>_STA=0</code>）无法 USB-C 组网。（注：Apple 另提供 Thunderbolt RDMA 与 MLX 分布式方案，可针对小规模 Mac 集群单独评估。）</p>
 
       <h3 class="section" id="ch3-buy">最终采购建议</h3>
       <div class="table-wrap">
