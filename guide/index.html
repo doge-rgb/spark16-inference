@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>大模型本地推理全栈指北</title>
-  <meta name="description" content="3 台本地单机（Mac Studio M3 Ultra 512G、MacBook Pro M5 Max 128G、RTX Spark N1X 120G）与 1 套 16 台 DGX Spark 集群的大模型本地推理全栈实测指南。" />
+  <meta name="description" content="3 台本地单机（Mac Studio M3 Ultra 512G、MacBook Pro M5 Max 128G、RTX Spark N1X 128G）与 1 套 16 台 DGX Spark 集群的大模型本地推理全栈实测笔记。" />
   <meta property="og:title" content="大模型本地推理全栈指北" />
   <meta property="og:description" content="从原生精度选型、16 台 DGX Spark 机架与双岛 200GbE 组网、裸金属 CUDA 引擎 spark16-fast，到 Mac vs RTX Spark 单机横评与本地算力思考。" />
   <meta property="og:type" content="article" />
@@ -192,8 +192,10 @@
 
     .hero-lead {
       margin: 0;
-      font-size: 1.06rem;
-      line-height: 1.78;
+      padding: 0.1rem 0 0.1rem 1rem;
+      border-left: 3px solid var(--border-strong);
+      font-size: 1.02rem;
+      line-height: 1.75;
       color: var(--text-secondary);
     }
 
@@ -233,7 +235,7 @@
     }
 
     p {
-      margin: 0 0 1.15rem;
+      margin: 0 0 0.8rem;
       color: var(--text-secondary);
       font-size: 0.99rem;
     }
@@ -695,12 +697,14 @@
 
       <header class="hero">
         <h1>大模型本地推理全栈指北</h1>
-        <p class="hero-lead">本文整理自我们同时运维 3 台本地单机（Mac Studio M3 Ultra 512G、MacBook Pro M5 Max 128G、RTX Spark N1X 120G）与 1 套 16 台 DGX Spark 集群的实测笔记。</p>
+        <blockquote class="hero-lead">本文整理自我 3 台本地单机（Mac Studio M3 Ultra 512G、MacBook Pro M5 Max 128G、RTX Spark N1X 128G）与 1 套 16 台 DGX Spark 集群的实测笔记。</blockquote>
       </header>
 
       <!-- 第一章 -->
-      <h2 class="chapter" id="ch1">一、本地推理怎么买设备：只跑官方原生精度</h2>
-      <p>我们的底线是不做个人二次量化，只吃模型官方原生发布的精度（BF16、MXFP8、MXFP4、FP8 或 QAT NVFP4），避免超稀疏 MoE 与长思考在非校准低比特下隐性退化。选型逻辑很简单：统一内存容积决定能不能装（DGX Spark 按 110–113 GiB/台安全预算算，UMA 上 CPU Offload 不增容），注意力/线性头数整除约束决定买几台，原生矩阵指令集决定买 Mac 还是 Blackwell。下表汇总了主力模型的官方精度与设备落位（实测含同格式社区衍生版处均已注明）：</p>
+      <h2 class="chapter" id="ch1">一、本地推理怎么买设备</h2>
+      <p><b>我的底线是不做个人二次量化</b>，只吃模型官方原生发布的精度（BF16、MXFP8、MXFP4、FP8 或 NVFP4），避免超稀疏 MoE 与长思考在非校准低比特下隐性退化。</p>
+      <p>选型逻辑很简单：统一内存容积决定能不能装（DGX Spark 按 110–113 GiB/台安全预算算，UMA 上 CPU Offload 不增容），注意力/线性头数整除约束决定买几台，原生矩阵指令集决定买 Mac 还是 Blackwell。</p>
+      <p>下表汇总了主力模型的官方精度与设备落位：</p>
 
       <figure>
         <div class="fig-frame">
@@ -740,7 +744,7 @@
               <td><b>NemoChonk-Nano-95B</b><br />95.2B / 6.7B 激活，MTP-3</td>
               <td>官方 MXFP8 主干 + MXFP4 512 专家（58.98 GiB）</td>
               <td>原生低比特混合精度，适配 Blackwell MMA</td>
-              <td>1× RTX Spark N1X 120G 或 1× DGX Spark 128G</td>
+              <td>1× RTX Spark N1X 128G 或 1× DGX Spark 128G</td>
               <td>官方原版实测：驻留 59.7 GiB，C1 20–32 / C8 121 tok/s，2.13M 池已分配</td>
             </tr>
             <tr>
@@ -807,7 +811,9 @@
       <h2 class="chapter" id="ch2">二、16 台 DGX Spark 集群实战：机架、组网与裸金属引擎</h2>
 
       <h3 class="section" id="ch2-rack">物理机架与双路供电</h3>
-      <p>16 机物理机架开源于 <a href="https://github.com/doge-rgb/spark16" target="_blank" rel="noopener noreferrer">doge-rgb/spark16</a>，全套 88 个零支撑打印件（约 5.87 kg 耐温 ASA/ABS，禁 PLA）适配 256 mm 桌面机，解耦为 4 座 4 层计算塔与 1 座交换机塔（统一高 334.4 mm，单机轻抬 6 mm 即可前向热抽换）。背部配套后置 4 通道 DAC 理线梳、CRS804 侧翼 R40 鞍座（保证 400G→2×200G 铜缆 &gt;40 mm 安全弯折）以及 4 座带 11 mm 镂空风道的 <code>ADP-240KB</code> 四联立式电源坞。供电通过 25° 倾斜支架托起 2 根 1U 12 口 <code>IEC C13</code> 机柜 PDU 分接两条独立墙面空开回路（每路满载 ~1.68 kW），各带 8 台节点与交换机冗余电源。</p>
+      <p>16 机物理机架开源于 <a href="https://github.com/doge-rgb/spark16" target="_blank" rel="noopener noreferrer">doge-rgb/spark16</a>，全套 88 个零支撑打印件（约 5.87 kg 耐温 ASA/ABS，禁 PLA）适配 256 mm 桌面机，解耦为 4 座 4 层计算塔与 1 座交换机塔（统一高 334.4 mm，单机轻抬 6 mm 即可前向热抽换）。</p>
+      <p>背部配套后置 4 通道 DAC 理线梳、CRS804 侧翼 R40 鞍座（保证 400G→2×200G 铜缆 &gt;40 mm 安全弯折）以及 4 座带 11 mm 镂空风道的 <code>ADP-240KB</code> 四联立式电源坞。</p>
+      <p>供电通过 25° 倾斜支架托起 2 根 1U 12 口 <code>IEC C13</code> 机柜 PDU 分接两条独立墙面空开回路（每路满载 ~1.68 kW），各带 8 台节点与交换机冗余电源。</p>
 
       <div class="figure-pair">
         <figure>
@@ -827,7 +833,9 @@
       </div>
 
       <h3 class="section" id="ch2-network">双岛 200GbE 组网</h3>
-      <p>集群采用 2 台无上联的 <code>MikroTik CRS804-4DDQ-hRM</code>（各拆出 8×200GbE 带 A/B 两岛）加 8 根 200GbE QSFP56 跨岛直连铜缆，构成 1.6 Tb/s 单向（3.2 Tb/s 全双工）二分带宽的 <span class="math">K<sub>2</sub> &#x25A1; K<sub>8</sub></span> 拓扑。每台 GB10 的双口 ConnectX-7 跨接两条 PCIe Gen5 x4 链路，全群共 <b>32 个物理 200G 口 / 64 个逻辑 HCA</b>，双 rail 聚合实测 23.5 GB/s、16 B 单跳 RDMA 延迟 1.43 µs。仅 Rank 0 在 <code>127.0.0.1</code> 回环监听，控制机零权重落盘，五套 1M 权重只读共存于各节点 NVMe 并经 <code>fleet.lock</code> 互斥热切换。</p>
+      <p>集群采用 2 台无上联的 <code>MikroTik CRS804-4DDQ-hRM</code>（各拆出 8×200GbE 带 A/B 两岛）加 8 根 200GbE QSFP56 跨岛直连铜缆，构成 1.6 Tb/s 单向（3.2 Tb/s 全双工）二分带宽的 <span class="math">K<sub>2</sub> &#x25A1; K<sub>8</sub></span> 拓扑。</p>
+      <p>每台 GB10 的双口 ConnectX-7 跨接两条 PCIe Gen5 x4 链路，全群共 <b>32 个物理 200G 口 / 64 个逻辑 HCA</b>，双 rail 聚合实测 23.5 GB/s、16 B 单跳 RDMA 延迟 1.43 µs。</p>
+      <p>仅 Rank 0 在 <code>127.0.0.1</code> 回环监听，控制机零权重落盘，五套 1M 权重只读共存于各节点 NVMe 并经 <code>fleet.lock</code> 互斥热切换。</p>
 
       <figure>
         <div class="fig-frame">
@@ -872,7 +880,8 @@
       </div>
 
       <h3 class="section" id="ch2-community">社区推理栈（SGLang / vLLM）</h3>
-      <p>社区 16 机部署脱敏代码开源于 <a href="https://github.com/doge-rgb/spark16-inference" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-inference</a>，采用“6 条上游 SM121 PR + SHA-256 只读热补丁 + 自定义 <code>libibverbs</code> 与 8 路 <code>OwnerCache</code>”三层架构，为 Kimi 每卡省出 13.47 GiB 显存并把 10 KiB AllReduce 从 ~320 µs 压至 44.3 µs。下表汇总四套主力 1M 模型在社区栈上的实测基线：</p>
+      <p>社区 16 机部署脱敏代码开源于 <a href="https://github.com/doge-rgb/spark16-inference" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-inference</a>，采用“6 条上游 SM121 PR + SHA-256 只读热补丁 + 自定义 <code>libibverbs</code> 与 8 路 <code>OwnerCache</code>”三层架构，为 Kimi 每卡省出 13.47 GiB 显存并把 10 KiB AllReduce 从 ~320 µs 压至 44.3 µs。</p>
+      <p>下表汇总四套主力 1M 模型在社区栈上的实测基线：</p>
 
       <div class="table-wrap">
         <table>
@@ -919,7 +928,9 @@
       </div>
 
       <h3 class="section" id="ch2-spark16-fast">裸金属引擎 spark16-fast：直接写 CUDA</h3>
-      <p>为摆脱 SGLang 的 18 GiB 镜像、210–300 s 启动与 Python/拆图税，我们用纯 C++20、<code>sm_121a</code> CUDA 与 <code>libibverbs</code> 从零编写了 <b>15.3 MiB</b> 裸金属引擎 <a href="https://github.com/doge-rgb/spark16-fast" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-fast</a>。引擎手写零溢出 <code>m16n8k32</code> MoE 核（冷 DRAM 236–257 GB/s）、64-HCA 无锁 RDMA（14 KiB AR16 20.52 µs）、8 路 <code>OwnerCache</code> 与 Delta-Log KDA（955 KB/行），支持无损 BF16 / 在线 MXFP8 切换及贪婪与随机采样（<code>T=1.0, top_p=0.95</code>）双模式位精确树验证。实测它在系统工程与并发扩展上大幅领先，但单流开投机与冷预填仍有巨大优化空间：</p>
+      <p>为摆脱 SGLang 的 18 GiB 镜像、210–300 s 启动与 Python/拆图税，我让 AI 用纯 C++20、<code>sm_121a</code> CUDA 与 <code>libibverbs</code> 从零编写了 <b>15.3 MiB</b> 裸金属引擎 <a href="https://github.com/doge-rgb/spark16-fast" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-fast</a>。</p>
+      <p>引擎手写零溢出 <code>m16n8k32</code> MoE 核（冷 DRAM 236–257 GB/s）、64-HCA 无锁 RDMA（14 KiB AR16 20.52 µs）、8 路 <code>OwnerCache</code> 与 Delta-Log KDA（955 KB/行），支持无损 BF16 / 在线 MXFP8 切换及贪婪与随机采样（<code>T=1.0, top_p=0.95</code>）双模式位精确树验证。</p>
+      <p>实测它在系统工程与并发扩展上大幅领先，但单流开投机与冷预填仍有巨大优化空间：</p>
 
       <figure>
         <div class="fig-frame">
@@ -1044,7 +1055,9 @@
       <h2 class="chapter" id="ch3">三、单机对决：Mac vs RTX Spark</h2>
 
       <h3 class="section" id="ch3-engines">自研单机引擎：superfast 与 superfast-blackwell</h3>
-      <p>为测出 Apple Silicon 与单机 Blackwell 的真实上限，我们在三台单机上分别手写了零框架推理引擎。Mac 端 <a href="https://github.com/doge-rgb/superfast" target="_blank" rel="noopener noreferrer">superfast</a>（<code>main</code> 适配 M3 Ultra 512G，<a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-128g-bf16-ll12" target="_blank" rel="noopener noreferrer">M5 Max 分支</a>适配 128G 笔记本）基于 Metal 4.1 与逐位可逆 <code>LL12</code> 压缩（12.13 bit/weight，0-bit 误差），并在 M5 128G 上靠外置 CPU <code>mmap</code> PLE 绕开 80.64 GiB 单缓冲上限。Blackwell 端 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell</a> 以纯 CUDA <code>sm_121a</code> 托管 Qwen4 1M，而该机日常官方原生主力则运行 <code>NemoChonk-Nano-95B</code>（58.98 GiB，C1 20–32 / C8 121 tok/s）。</p>
+      <p>为测出 Apple Silicon 与单机 Blackwell 的真实上限，我在三台单机上分别让 AI 手写了零框架推理引擎。</p>
+      <p>Mac 端 <a href="https://github.com/doge-rgb/superfast" target="_blank" rel="noopener noreferrer">superfast</a>（<code>main</code> 适配 M3 Ultra 512G，<a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-128g-bf16-ll12" target="_blank" rel="noopener noreferrer">M5 Max 分支</a>适配 128G 笔记本）基于 Metal 4.1 与逐位可逆 <code>LL12</code> 压缩（12.13 bit/weight，0-bit 误差），并在 M5 128G 上靠外置 CPU <code>mmap</code> PLE 绕开 80.64 GiB 单缓冲上限。</p>
+      <p>Blackwell 端 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell</a> 以纯 CUDA <code>sm_121a</code> 托管 Qwen4 1M。</p>
 
       <div class="table-wrap">
         <table>
@@ -1073,7 +1086,7 @@
               <td>中文 C8 <b>107.4</b> vs 60.4（TTFT 快 16.3×）；冷 Prefill 偏慢（798–949 vs ~2050）</td>
             </tr>
             <tr>
-              <td><b>RTX Spark N1X 120G</b><br /><a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell</a></td>
+              <td><b>RTX Spark N1X 128G</b><br /><a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell</a></td>
               <td>Basalt 0.10.0<br />同 NVFP4 1M</td>
               <td><b>1.63 s</b> vs 23.96 s<br />（快 14.7×）</td>
               <td>单流均 <b>210.5</b> vs 121.8（1.73×）<br />代码重命名 <b>758.4</b> vs 259.0</td>
@@ -1083,8 +1096,9 @@
         </table>
       </div>
 
-      <h3 class="section" id="ch3-vs">跨设备 80 请求横评与架构优劣</h3>
-      <p>在 M5 Max 128G 与 RTX Spark N1X 120G 上跑完完全对齐的 80 请求套件（DFlash2、T=0，整机系统横评，完整数据见 <a href="https://github.com/doge-rgb/superfast-blackwell/blob/8d73939/bench/results/m5_horizontal/BENCHMARK_VS_M5_MAX_128G.md" target="_blank" rel="noopener noreferrer">横评报告</a>）后，两类架构的分工极为清晰。M5 Max 靠 614 GB/s 带宽（N1X 实测机为 256-bit 273.1 GB/s）在 8-bit 英文单流与 Story 上正面反超 N1X 4-bit，而 Blackwell 靠原生 <code>mxf4nvf4</code> Tensor Core、164K 紧凑草稿头与文档边界快照在冷读、高并发与换问上全面领先。</p>
+      <h3 class="section" id="ch3-vs">跨设备横评与架构优劣</h3>
+      <p>在 M5 Max 128G 与 RTX Spark N1X 128G 上跑完完全对齐的 80 请求套件（DFlash2、T=0，整机系统横评，完整数据见 <a href="https://github.com/doge-rgb/superfast-blackwell/blob/8d73939/bench/results/m5_horizontal/BENCHMARK_VS_M5_MAX_128G.md" target="_blank" rel="noopener noreferrer">横评报告</a>）后，两类架构的分工极为清晰。</p>
+      <p>M5 Max 靠 614 GB/s 带宽（N1X 实测机为 256-bit 273.1 GB/s）在 8-bit 英文单流与 Story 上正面反超 N1X 4-bit，而 Blackwell 靠原生 <code>mxf4nvf4</code> Tensor Core、164K 紧凑草稿头与文档边界快照在冷读、高并发与换问上全面领先。</p>
 
       <figure>
         <div class="fig-frame">
@@ -1179,7 +1193,7 @@
         </table>
       </div>
 
-      <p>多机紧耦合 TP 务必选择带 200GbE ConnectX-7 的 DGX Spark：我们在 <code>1laptop+1dgx</code> 中实测 Wi-Fi 7 下 TP=2 光通信就耗 1104 ms/token（上限 0.91 tok/s），且被测 GX10 固件关闭了 USB4（<code>_STA=0</code>）无法 USB-C 组网。（注：Apple 另提供 Thunderbolt RDMA 与 MLX 分布式方案，可针对小规模 Mac 集群单独评估。）</p>
+      <p>多机紧耦合 TP 务必选择带 200GbE ConnectX-7 的 DGX Spark：我在 <code>1laptop+1dgx</code> 中实测 Wi-Fi 7 下 TP=2 光通信就耗 1104 ms/token（上限 0.91 tok/s），且被测 GX10 固件关闭了 USB4（<code>_STA=0</code>）无法 USB-C 组网。（注：Apple 另提供 Thunderbolt RDMA 与 MLX 分布式方案，可针对小规模 Mac 集群单独评估。）</p>
 
       <h3 class="section" id="ch3-buy">最终采购建议</h3>
       <div class="table-wrap">
@@ -1241,8 +1255,9 @@
       </div>
 
       <!-- 第四章 -->
-      <h2 class="chapter" id="ch4">四、写在最后：本地算力与两个悖论</h2>
-      <p>把百 B 到 2.78T 的原生模型搬回书桌，意义从来不只是省下 API 账单，而是把离线可用、权重自主的认知底座握在自己手里。但桌面级本地算力的自由窗口未必长久——随着去除安全护栏的本地“破甲”模型开始被用于网络攻击等黑客用途，政府未来大概率会对高密度本地算力与离线权重施加监管甚至限制。</p>
+      <h2 class="chapter" id="ch4">四、写在最后</h2>
+      <p>把百 B 到 2.78T 的原生模型搬回书桌，意义不只是省下 API 账单，而是把离线可用、权重自主的认知底座握在自己手里。</p>
+      <p>但桌面级本地算力的自由窗口未必长久——随着去除安全护栏的本地“破甲”模型开始被用于网络攻击等黑客用途，<b>政府未来大概率会对高密度本地算力与离线权重施加监管甚至限制</b>。</p>
 
       <figure>
         <div class="fig-frame">
@@ -1255,7 +1270,7 @@
       <div class="paradox-grid">
         <section class="paradox-card">
           <h3 id="ch4-paradox1">智能平权与人类安全的悖论</h3>
-          <p>AI 的生产能力与破坏能力高度同源，越开放，安全风险越大；越封闭，智能垄断越深。开源若失控，网络攻击与生物武器研发的门槛可能骤降，极少数人就能威胁全人类的安全；闭源若胜出，少数企业就将独占筛选「婆罗门」的权力，普通人再聪明、再努力，也只能在被分配的阶层内竞争。我们在本文讨论的所有效率突破，都在同步拉低这两道完全相反的门槛。</p>
+          <p>AI 的生产能力与破坏能力高度同源，越开放，安全风险越大；越封闭，智能垄断越深。开源若失控，网络攻击与生物武器研发的门槛可能骤降，极少数人就能威胁全人类的安全；闭源若胜出，少数企业就将独占筛选「婆罗门」的权力，普通人再聪明、再努力，也只能在被分配的阶层内竞争。我在本文讨论的所有效率突破，都在同步拉低这两道完全相反的门槛。</p>
         </section>
         <section class="paradox-card secondary">
           <h3 id="ch4-paradox2">AI 经济正在摆脱对大众的依赖</h3>
@@ -1315,7 +1330,7 @@
   <script>
     (function () {
       const tocItems = [
-        { id: "ch1", label: "一、只跑官方原生精度", sub: false },
+        { id: "ch1", label: "一、本地推理怎么买设备", sub: false },
         { id: "ch2", label: "二、16 台 DGX Spark 集群实战", sub: false },
         { id: "ch2-rack", label: "物理机架与双路供电", sub: true },
         { id: "ch2-network", label: "双岛 200GbE 组网", sub: true },
@@ -1323,9 +1338,9 @@
         { id: "ch2-spark16-fast", label: "裸金属引擎 spark16-fast", sub: true },
         { id: "ch3", label: "三、单机对决：Mac vs RTX Spark", sub: false },
         { id: "ch3-engines", label: "superfast 与 superfast-blackwell", sub: true },
-        { id: "ch3-vs", label: "跨设备 80 请求横评与架构优劣", sub: true },
+        { id: "ch3-vs", label: "跨设备横评与架构优劣", sub: true },
         { id: "ch3-buy", label: "最终采购建议", sub: true },
-        { id: "ch4", label: "四、本地算力与两个悖论", sub: false },
+        { id: "ch4", label: "四、写在最后", sub: false },
         { id: "ch4-paradox1", label: "智能平权与人类安全的悖论", sub: true },
         { id: "ch4-paradox2", label: "AI 经济正在摆脱对大众的依赖", sub: true },
         { id: "repos", label: "相关开源仓库", sub: false }
