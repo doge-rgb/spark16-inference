@@ -6,7 +6,7 @@
   <title>大模型本地推理全栈指北</title>
   <meta name="description" content="3 台本地单机（Mac Studio M3 Ultra 512G、MacBook Pro M5 Max 128G、RTX Spark N1X 128G）与 1 套 16 台 DGX Spark 集群的大模型本地推理全栈实测笔记。" />
   <meta property="og:title" content="大模型本地推理全栈指北" />
-  <meta property="og:description" content="从原生精度选型、16 台 DGX Spark 机架与双岛 200GbE 组网、裸金属 CUDA 引擎 spark16-fast，到 Mac vs RTX Spark 单机横评与本地算力思考。" />
+  <meta property="og:description" content="从原生精度选型、Thor / PRO 6000 / DGX Spark / Mac / GB200 / GB300 五维硬件横评、Mac vs RTX Spark 屋顶线压榨，到 16 台 DGX Spark Zero-CUDA 1M 集群实战。" />
   <meta property="og:type" content="article" />
   <style>
     :root {
@@ -31,7 +31,7 @@
       --radius: 12px;
       --radius-sm: 8px;
       --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, Menlo, Monaco, Consolas, monospace;
     }
 
     [data-theme="dark"] {
@@ -55,9 +55,7 @@
       --shadow-md: 0 8px 28px rgba(0, 0, 0, 0.45);
     }
 
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
+    *, *::before, *::after { box-sizing: border-box; }
 
     html {
       scroll-behavior: smooth;
@@ -71,11 +69,10 @@
       font-family: var(--font-sans);
       background: var(--bg);
       color: var(--text);
-      line-height: 1.8;
+      line-height: 1.78;
       transition: background 0.2s ease, color 0.2s ease;
     }
 
-    /* Reading progress bar */
     #progress-bar {
       position: fixed;
       top: 0;
@@ -87,7 +84,6 @@
       transition: width 0.08s linear;
     }
 
-    /* Top navigation */
     .topbar {
       position: sticky;
       top: 0;
@@ -99,7 +95,7 @@
     }
 
     .topbar-inner {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
       padding: 0.7rem 1.5rem;
       display: flex;
@@ -154,30 +150,26 @@
       color: var(--accent);
     }
 
-    .btn-toc-mobile {
-      display: none;
-    }
+    .btn-toc-mobile { display: none; }
 
-    /* Page layout */
     .layout {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
-      padding: 2.2rem 1.5rem 5rem;
+      padding: 2.1rem 1.5rem 5rem;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 248px;
-      gap: 2.8rem;
+      grid-template-columns: minmax(0, 1fr) 244px;
+      gap: 2.6rem;
       align-items: start;
     }
 
     .article {
       min-width: 0;
-      max-width: 940px;
+      max-width: 980px;
     }
 
-    /* Hero */
     .hero {
-      padding-bottom: 1.5rem;
-      margin-bottom: 2.1rem;
+      padding-bottom: 1.45rem;
+      margin-bottom: 2rem;
       border-bottom: 1px solid var(--border);
     }
 
@@ -199,11 +191,10 @@
       color: var(--text-secondary);
     }
 
-    /* Headings */
     h2.chapter {
-      margin: 3.1rem 0 1rem;
-      padding-top: 0.6rem;
-      padding-bottom: 0.55rem;
+      margin: 3rem 0 1rem;
+      padding-top: 0.5rem;
+      padding-bottom: 0.5rem;
       border-bottom: 1px solid var(--border);
       font-size: clamp(1.38rem, 2.4vw, 1.72rem);
       font-weight: 760;
@@ -214,7 +205,7 @@
     }
 
     h3.section {
-      margin: 2.1rem 0 0.75rem;
+      margin: 2rem 0 0.72rem;
       font-size: 1.18rem;
       font-weight: 700;
       line-height: 1.4;
@@ -235,9 +226,16 @@
     }
 
     p {
-      margin: 0 0 0.8rem;
+      margin: 0 0 0.75rem;
       color: var(--text-secondary);
-      font-size: 0.99rem;
+      font-size: 0.98rem;
+    }
+
+    p.note {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: -0.8rem;
+      margin-bottom: 1.4rem;
     }
 
     a {
@@ -248,26 +246,17 @@
       transition: text-decoration-color 0.15s ease;
     }
 
-    a:hover {
-      text-decoration-color: var(--accent);
-    }
+    a:hover { text-decoration-color: var(--accent); }
 
-    strong, b {
-      color: var(--text);
-      font-weight: 680;
-    }
-
-    em {
-      color: var(--text-muted);
-      font-style: italic;
-    }
+    strong, b { color: var(--text); font-weight: 680; }
+    em { color: var(--text-muted); font-style: italic; }
 
     code {
       font-family: var(--font-mono);
       font-size: 0.85em;
       background: var(--surface-code);
       color: var(--text);
-      padding: 0.14em 0.42em;
+      padding: 0.12em 0.38em;
       border-radius: 5px;
       border: 1px solid var(--border);
       word-break: break-word;
@@ -281,18 +270,15 @@
       color: var(--text);
     }
 
-    .math sub {
-      font-style: normal;
-      font-size: 0.72em;
-    }
+    .math sub { font-style: normal; font-size: 0.72em; }
 
     /* Figures */
     figure {
-      margin: 1.35rem 0 1.65rem;
+      margin: 1.15rem 0 1.5rem;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 0.75rem;
+      padding: 0.7rem;
       box-shadow: var(--shadow-sm);
       transition: border-color 0.18s ease, box-shadow 0.18s ease;
     }
@@ -331,14 +317,12 @@
       pointer-events: none;
     }
 
-    figure:hover .fig-zoom-hint {
-      opacity: 1;
-    }
+    figure:hover .fig-zoom-hint { opacity: 1; }
 
     figcaption {
-      margin-top: 0.65rem;
+      margin-top: 0.6rem;
       padding: 0 0.25rem;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       line-height: 1.5;
       color: var(--text-muted);
       text-align: center;
@@ -348,7 +332,7 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1rem;
-      margin: 1.35rem 0 1.65rem;
+      margin: 1.15rem 0 1.5rem;
     }
 
     .figure-pair figure {
@@ -360,7 +344,7 @@
 
     /* Tables */
     .table-wrap {
-      margin: 1.25rem 0 1.75rem;
+      margin: 1.05rem 0 1.55rem;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
       background: var(--surface);
@@ -372,9 +356,10 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.875rem;
-      line-height: 1.58;
+      font-size: 0.855rem;
+      line-height: 1.52;
       min-width: 640px;
+      font-variant-numeric: tabular-nums;
     }
 
     thead th {
@@ -382,41 +367,39 @@
       color: var(--text);
       font-weight: 680;
       text-align: left;
-      padding: 0.78rem 0.9rem;
+      padding: 0.7rem 0.78rem;
       border-bottom: 1px solid var(--border-strong);
       vertical-align: top;
+      white-space: nowrap;
     }
 
     tbody td {
-      padding: 0.72rem 0.9rem;
+      padding: 0.62rem 0.78rem;
       border-bottom: 1px solid var(--border);
       vertical-align: top;
       color: var(--text-secondary);
     }
 
-    tbody tr:nth-child(even) {
-      background: var(--table-stripe);
+    th.num, td.num {
+      text-align: right;
+      white-space: nowrap;
     }
 
-    tbody tr:hover {
-      background: var(--table-hover);
-    }
-
-    tbody tr:last-child td {
-      border-bottom: none;
-    }
+    tbody tr:nth-child(even) { background: var(--table-stripe); }
+    tbody tr:hover { background: var(--table-hover); }
+    tbody tr:last-child td { border-bottom: none; }
 
     table code {
       font-size: 0.82em;
-      padding: 0.08em 0.34em;
+      padding: 0.06em 0.32em;
     }
 
-    /* Paradox editorial cards */
+    /* Paradox cards */
     .paradox-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 1.1rem;
-      margin: 1.4rem 0 1.8rem;
+      margin: 1.25rem 0 1.65rem;
     }
 
     .paradox-card {
@@ -424,17 +407,15 @@
       border: 1px solid var(--border);
       border-top: 3px solid var(--accent);
       border-radius: var(--radius);
-      padding: 1.25rem 1.3rem 1.15rem;
+      padding: 1.2rem 1.25rem 1.1rem;
       box-shadow: var(--shadow-sm);
     }
 
-    .paradox-card.secondary {
-      border-top-color: var(--teal);
-    }
+    .paradox-card.secondary { border-top-color: var(--teal); }
 
     .paradox-card h3 {
-      margin: 0 0 0.65rem;
-      font-size: 1.08rem;
+      margin: 0 0 0.6rem;
+      font-size: 1.06rem;
       font-weight: 740;
       color: var(--text);
       scroll-margin-top: 84px;
@@ -443,21 +424,20 @@
     .paradox-card p {
       margin: 0;
       font-size: 0.94rem;
-      line-height: 1.76;
+      line-height: 1.74;
     }
 
-    /* Repo grid */
     .repo-divider {
       border: none;
       border-top: 1px solid var(--border);
-      margin: 2.6rem 0 1.8rem;
+      margin: 2.4rem 0 1.6rem;
     }
 
     .repo-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.85rem;
-      margin-top: 1rem;
+      margin-top: 0.95rem;
     }
 
     .repo-card {
@@ -466,7 +446,7 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      padding: 0.95rem 1.05rem;
+      padding: 0.9rem 1rem;
       transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
     }
 
@@ -483,19 +463,19 @@
       justify-content: space-between;
       gap: 0.5rem;
       font-family: var(--font-mono);
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       font-weight: 650;
       color: var(--accent);
-      margin-bottom: 0.35rem;
+      margin-bottom: 0.3rem;
     }
 
     .repo-desc {
-      font-size: 0.84rem;
-      line-height: 1.55;
+      font-size: 0.83rem;
+      line-height: 1.5;
       color: var(--text-muted);
     }
 
-    /* Desktop Sticky TOC */
+    /* Sticky TOC */
     .toc-aside {
       position: sticky;
       top: 76px;
@@ -526,44 +506,29 @@
     .toc-list a {
       display: block;
       text-decoration: none;
-      font-size: 0.83rem;
+      font-size: 0.82rem;
       line-height: 1.45;
       color: var(--text-muted);
-      padding: 0.25rem 0.5rem;
+      padding: 0.24rem 0.48rem;
       border-radius: 6px;
       transition: color 0.15s ease, background 0.15s ease;
     }
 
-    .toc-list a:hover {
-      color: var(--text);
-      background: var(--surface-subtle);
-    }
+    .toc-list a:hover { color: var(--text); background: var(--surface-subtle); }
+    .toc-list a.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+    .toc-list .toc-sub a { padding-left: 1.1rem; font-size: 0.79rem; }
 
-    .toc-list a.active {
-      color: var(--accent);
-      background: var(--accent-soft);
-      font-weight: 600;
-    }
-
-    .toc-list .toc-sub a {
-      padding-left: 1.15rem;
-      font-size: 0.8rem;
-    }
-
-    /* Mobile TOC Drawer */
     .mobile-toc-panel {
       display: none;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.4rem;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 1rem 1.1rem;
+      padding: 0.95rem 1.05rem;
       box-shadow: var(--shadow-sm);
     }
 
-    .mobile-toc-panel.open {
-      display: block;
-    }
+    .mobile-toc-panel.open { display: block; }
 
     /* Lightbox */
     .lightbox {
@@ -580,12 +545,10 @@
       cursor: zoom-out;
     }
 
-    .lightbox.open {
-      display: flex;
-    }
+    .lightbox.open { display: flex; }
 
     .lightbox img {
-      max-width: min(96vw, 1560px);
+      max-width: min(96vw, 1600px);
       max-height: 84vh;
       object-fit: contain;
       background: #ffffff;
@@ -619,14 +582,12 @@
       justify-content: center;
     }
 
-    .lightbox-close:hover {
-      background: rgba(255, 255, 255, 0.26);
-    }
+    .lightbox-close:hover { background: rgba(255, 255, 255, 0.26); }
 
     footer {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
-      padding: 1.5rem 1.5rem 3rem;
+      padding: 1.4rem 1.5rem 2.8rem;
       border-top: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
@@ -637,37 +598,18 @@
       color: var(--text-muted);
     }
 
-    @media (max-width: 1120px) {
-      .layout {
-        grid-template-columns: minmax(0, 1fr);
-        padding-top: 1.6rem;
-      }
-      .toc-aside {
-        display: none;
-      }
-      .btn-toc-mobile {
-        display: inline-flex;
-      }
-      .article {
-        max-width: 100%;
-      }
+    @media (max-width: 1140px) {
+      .layout { grid-template-columns: minmax(0, 1fr); padding-top: 1.5rem; }
+      .toc-aside { display: none; }
+      .btn-toc-mobile { display: inline-flex; }
+      .article { max-width: 100%; }
     }
 
     @media (max-width: 780px) {
-      .topbar-inner {
-        padding: 0.65rem 1rem;
-      }
-      .layout {
-        padding: 1.2rem 1rem 3.5rem;
-      }
-      .figure-pair,
-      .paradox-grid,
-      .repo-grid {
-        grid-template-columns: 1fr;
-      }
-      figure {
-        padding: 0.5rem;
-      }
+      .topbar-inner { padding: 0.65rem 1rem; }
+      .layout { padding: 1.15rem 1rem 3.2rem; }
+      .figure-pair, .paradox-grid, .repo-grid { grid-template-columns: 1fr; }
+      figure { padding: 0.5rem; }
     }
   </style>
 </head>
@@ -703,8 +645,7 @@
       <!-- 第一章 -->
       <h2 class="chapter" id="ch1">一、本地推理怎么买设备</h2>
       <p><b>我的底线是不做个人二次量化</b>，只吃模型官方原生发布的精度（BF16、MXFP8、MXFP4、FP8 或 NVFP4），避免超稀疏 MoE 与长思考在非校准低比特下隐性退化。</p>
-      <p>选型逻辑很简单：统一内存容积决定能不能装（DGX Spark 按 110–113 GiB/台安全预算算，UMA 上 CPU Offload 不增容），注意力/线性头数整除约束决定买几台，原生矩阵指令集决定买 Mac 还是 Blackwell。</p>
-      <p>下表汇总了主力模型的官方精度与设备落位：</p>
+      <p>选型逻辑三条：统一内存容积决定能不能装（GB10 按 110–113 GiB/台安全预算算，UMA 上 CPU Offload 不增容），注意力/线性头数整除约束决定买几台，原生矩阵指令集决定买 Mac 还是 Blackwell。</p>
 
       <figure>
         <div class="fig-frame">
@@ -720,129 +661,778 @@
             <tr>
               <th>模型（参数与架构）</th>
               <th>官方原生精度与体量</th>
-              <th>容量与并行硬约束</th>
-              <th>建议设备与台数</th>
+              <th>硬约束</th>
+              <th>建议设备</th>
               <th>实测速度与 1M 状态</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><b>Qwen4-35B-A3B</b><br />35B / 3B 激活，GDN+QSA</td>
-              <td>官方 BF16（105.5 GiB，含 38.15 GiB PLE）；官方块 FP8</td>
-              <td>M5 128G 需外置 PLE 绕开 80.64 GiB 单缓冲上限</td>
-              <td>1× M5 Max 128G（BF16+LL12）或 1× M3 Ultra 512G；1× RTX Spark（FP8）</td>
-              <td>同格式衍生 BF16：M3 C1 115–969 / M5 Direct C1 102–501 tok/s（旧 Metal 54–218）；1M 池已验证</td>
+              <td><b>Qwen4-35B-A3B</b>（35B/3B）</td>
+              <td>BF16 105.5 GiB；FP8</td>
+              <td>M5 需外置 PLE 绕开 80.64 GiB 缓冲上限</td>
+              <td>1× M5 Max 128G / M3 Ultra 512G / RTX Spark</td>
+              <td>M3 C1 115–969；M5 Direct BF16 C1 122–572（8-bit 181–725）；1M 池验证</td>
             </tr>
             <tr>
-              <td><b>Muse-Glimmer-1.5-30B</b><br />30B 稠密，1M</td>
-              <td>官方 BF16（~60 GiB）；官方 QAT NVFP4</td>
-              <td>单机可装，稠密访存大</td>
-              <td>1× RTX Spark N1X（QAT NVFP4）或 1× M5 Max 128G（BF16）</td>
-              <td>本地备选托管（无审查版，独立详测未归档）</td>
+              <td><b>Muse-Glimmer-1.5-30B</b></td>
+              <td>BF16 ~60 GiB；QAT NVFP4</td>
+              <td>稠密访存高</td>
+              <td>1× RTX Spark / 1× M5 Max 128G</td>
+              <td>本地备选托管（1M 上下文）</td>
             </tr>
             <tr>
-              <td><b>NemoChonk-Nano-95B</b><br />95.2B / 6.7B 激活，MTP-3</td>
-              <td>官方 MXFP8 主干 + MXFP4 512 专家（58.98 GiB）</td>
-              <td>原生低比特混合精度，适配 Blackwell MMA</td>
-              <td>1× RTX Spark N1X 128G 或 1× DGX Spark 128G</td>
-              <td>官方原版实测：驻留 59.7 GiB，C1 20–32 / C8 121 tok/s，2.13M 池已分配</td>
+              <td><b>NemoChonk-Nano-95B</b>（6.7B）</td>
+              <td>MXFP8 + MXFP4（59.0 GiB）</td>
+              <td>原生低比特适配 Blackwell MMA</td>
+              <td>1× RTX Spark / 1× DGX Spark</td>
+              <td>驻留 59.7 GiB，C1 20–32 / C8 121 tok/s，2.13M 池</td>
             </tr>
             <tr>
-              <td><b>GLM-5.3-Flash</b><br />轻旗舰 MoE，1M</td>
-              <td>官方 FP8（~306–328 GB）</td>
-              <td>超单机 128G，4 机或 512G 单机可装</td>
-              <td>4× DGX Spark（免交换机环 TP4）或 1× M3 Ultra 512G</td>
-              <td>官方 FP8 四机实测 240K 通过，C1 20.2–25.6 tok/s</td>
+              <td><b>GLM-5.3-Flash</b></td>
+              <td>FP8 ~306–328 GB</td>
+              <td>超单机 128G</td>
+              <td>4× DGX Spark（环 TP4）或 1× M3 Ultra 512G</td>
+              <td>4 机实测 240K 通过，C1 20.2–25.6 tok/s</td>
             </tr>
             <tr>
-              <td><b>DeepSeek-V4.1-Flash</b><br />384 专家 + Engram</td>
-              <td>官方块 FP8 + FP4 专家（510.3 GB，Engram 盘读）</td>
-              <td>盘读 Engram 使 4 机每卡仅占 81.4 GiB</td>
-              <td>4× DGX Spark（免交换机环 TP4）；高并发可选 16× Spark</td>
-              <td>官方原版四机实测 <b>993K 通过</b>，C1 50–68 / C8 145 tok/s</td>
+              <td><b>DeepSeek-V4.1-Flash</b>（384 专家）</td>
+              <td>FP8 + FP4（510.3 GB，Engram 盘读）</td>
+              <td>盘读 Engram 后 4 机仅 81.4 GiB/卡</td>
+              <td>4× DGX Spark（环 TP4）；高并发 16×</td>
+              <td>4 机 <b>993K 通过</b>，C1 50–68 / C8 145 tok/s</td>
             </tr>
             <tr>
-              <td><b>NemoChonk-Flash-422B</b><br />422B / 24B 激活，视觉</td>
-              <td>官方 BF16 + MXFP4 512 专家（240.6 GiB）</td>
-              <td>GDP=40、DSA=8 → 仅合法 <b>TP4/TP8</b>，禁 TP16</td>
-              <td>8× DGX Spark（TP8，35.8 GiB/卡）；紧凑可 4× Spark</td>
-              <td>官方原版 8 机实测：C1 30–51 tok/s，7.60M 池已分配（满窗未测）</td>
+              <td><b>NemoChonk-Flash-422B</b>（24B）</td>
+              <td>BF16 + MXFP4（240.6 GiB）</td>
+              <td>GDP=40 / DSA=8 → 仅 TP4/TP8，禁 TP16</td>
+              <td>8× DGX Spark（TP8，35.8 GiB/卡）</td>
+              <td>8 机 C1 30–51 tok/s，7.60M 池</td>
             </tr>
             <tr>
-              <td><b>Amazon-FMR/Ergo</b><br />64 层 MoE（256 专家）</td>
-              <td>官方 MXFP4（583 GiB）</td>
-              <td>KV=8 → 均匀 TP 仅 1/2/4/8，<b>6/12 台非法</b></td>
-              <td>8× DGX Spark（单交换机域 TP8，72.9 GiB/卡）</td>
-              <td>完成推演（16 全局+48 滑窗，1M KV 仅 64.1 GiB），GB10 未实测</td>
+              <td><b>Amazon-FMR/Ergo</b>（256 专家）</td>
+              <td>MXFP4 583 GiB</td>
+              <td>KV=8 → 6/12 台非法</td>
+              <td>8× DGX Spark（TP8，72.9 GiB/卡）</td>
+              <td>1M 混合 KV 仅 64.1 GiB（推演，GB10 未测）</td>
             </tr>
             <tr>
-              <td><b>GLM-5.3（753B）</b><br />78 层 MoE</td>
-              <td>官方块 FP8（750 GB）；<em>厂商 NVIDIA NVFP4（464 GB）</em></td>
-              <td>Q=64 → 禁 TP12；4 台装不下</td>
-              <td>8× DGX Spark（TP8，单交换域甜点）</td>
-              <td>衍生 FP8 8 机实测 128K C1 39.2 / C4 63.2 tok/s</td>
+              <td><b>GLM-5.3</b>（753B）</td>
+              <td>FP8 750 GB；<em>厂商 NVFP4 464 GB</em></td>
+              <td>Q=64 禁 TP12；4 台装不下</td>
+              <td>8× DGX Spark（单交换域 TP8）</td>
+              <td>8 机 128K C1 39.2 / C4 63.2 tok/s</td>
             </tr>
             <tr>
-              <td><b>GLM-5.4</b><br />106 有效 LoopLM 槽</td>
-              <td>官方 MXFP8（1105.8 GiB）</td>
-              <td>超 8 台预算（≤907 GiB），必选 16 台</td>
-              <td>16× DGX Spark（双岛 8 直连 TP16/EP8）</td>
-              <td>衍生 MXFP8 16 机 <b>1.032M 冷热全过</b>，C1 35–47 / C8 69.1 tok/s</td>
+              <td><b>GLM-5.4</b>（106 槽 LoopLM）</td>
+              <td>MXFP8 1105.8 GiB</td>
+              <td>超 8 台上限，必选 16 台</td>
+              <td>16× DGX Spark（双岛 TP16/EP8）</td>
+              <td><b>1.032M 冷热全过</b>，C1 35–47 / C8 69.1 tok/s</td>
             </tr>
             <tr>
-              <td><b>Kimi K3.1 Pro</b><br />2.78T / 104B，896 专家</td>
-              <td>官方 MXFP4 专家 + BF16 公共层（1454 GiB）</td>
-              <td>12 台无 KV 空间，需 16 台 + 8 路 OwnerCache</td>
-              <td>16× DGX Spark（双岛 8 直连 TP16）</td>
-              <td>衍生版 65K 全过（1M 近满窗未过）；SGLang C1 28–38 / Fast C32 118 tok/s</td>
+              <td><b>Kimi K3.1 Pro</b>（2.78T/104B）</td>
+              <td>MXFP4 专家 + BF16（1454 GiB）</td>
+              <td>需 16 台 + 8 路 OwnerCache</td>
+              <td>16× DGX Spark（双岛 TP16）</td>
+              <td><b>Zero-CUDA 1M 冷热三针全过</b>；C1 代码 64.3 / C32 153 tok/s</td>
             </tr>
             <tr>
-              <td><b>Qwen3.8-2.4T-A95B</b><br />2.4T / 95B 激活</td>
-              <td>官方 BF16（~4.8 TB）；<em>社区 W4A4 NVFP4（1485 GB）</em></td>
-              <td>官方 BF16 超出桌面级边界</td>
-              <td>官方版需机柜；社区 4-bit 需 16× DGX Spark</td>
-              <td>仅完成社区版权重备份，无集群实机成绩</td>
+              <td><b>Qwen3.8-2.4T-A95B</b></td>
+              <td>BF16 ~4.8 TB；<em>社区 NVFP4 1485 GB</em></td>
+              <td>官方 BF16 超桌面级边界</td>
+              <td>官方需机柜；社区 4-bit 需 16× Spark</td>
+              <td>仅完成社区版权重备份</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <!-- 第二章 -->
-      <h2 class="chapter" id="ch2">二、16 台 DGX Spark 集群实战：机架、组网与裸金属引擎</h2>
+      <!-- 第二章：硬件横评 + Mac vs RTX Spark 屋顶线压榨 -->
+      <h2 class="chapter" id="ch2">二、硬件横评：芯片取舍与单机屋顶线压榨</h2>
 
-      <h3 class="section" id="ch2-rack">物理机架与双路供电</h3>
-      <p>16 机物理机架开源于 <a href="https://github.com/doge-rgb/spark16" target="_blank" rel="noopener noreferrer">doge-rgb/spark16</a>，全套 88 个零支撑打印件（约 5.87 kg 耐温 ASA/ABS，禁 PLA）适配 256 mm 桌面机，解耦为 4 座 4 层计算塔与 1 座交换机塔（统一高 334.4 mm，单机轻抬 6 mm 即可前向热抽换）。</p>
-      <p>背部配套后置 4 通道 DAC 理线梳、CRS804 侧翼 R40 鞍座（保证 400G→2×200G 铜缆 &gt;40 mm 安全弯折）以及 4 座带 11 mm 镂空风道的 <code>ADP-240KB</code> 四联立式电源坞。</p>
-      <p>供电通过 25° 倾斜支架托起 2 根 1U 12 口 <code>IEC C13</code> 机柜 PDU 分接两条独立墙面空开回路（每路满载 ~1.68 kW），各带 8 台节点与交换机冗余电源。</p>
+      <h3 class="section" id="ch2-hw">设备横评：NVIDIA 的刀法、Apple 路线与 GB200/GB300</h3>
+      <p>芯片设计本质是在<b>容量、带宽、Tensor 算力、高速互联、功耗成本</b>五维帕累托前沿上做取舍，桌面级不存在无短板的全能卡。</p>
+      <p>先纠偏一个常见误解：<b>Jetson AGX Thor（<code>sm_110a</code>，带数据中心血统 <code>tcgen05</code>+TMEM）在 FP4、FP8、BF16 稠密 Tensor 算力上全部领先 DGX Spark（<code>sm_121a</code>，无 <code>tcgen05</code>）约 2.07×</b>，Spark 真正领先的是 FP32 SIMT（3.72×）、CUDA 核数（2.40×）与板载 ConnectX-7 200GbE RoCEv2 集群能力。</p>
+
+      <figure>
+        <div class="fig-frame">
+          <img src="assets/fig2-hardware-tradeoff.png" width="2220" height="1230" loading="lazy" alt="图 2：推理硬件五维取舍：NVIDIA 桌面刀法、Apple 带宽路线与 GB200/GB300 演进" />
+          <span class="fig-zoom-hint">点击放大</span>
+        </div>
+        <figcaption>图 2：七款硬件五维取舍矩阵、Spark vs Thor 架构纠偏与 GB200→GB300 晶体管取舍</figcaption>
+      </figure>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>平台（架构 / 核数）</th>
+              <th class="num">内存 GB</th>
+              <th class="num">带宽 GB/s</th>
+              <th class="num">Dense FP4</th>
+              <th class="num">Dense FP8</th>
+              <th class="num">Dense BF16</th>
+              <th class="num">FP32 SIMT</th>
+              <th>高速互联</th>
+              <th class="num">功耗 / 美价</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>M5 Max</b>（Apple10 · 40 核）</td>
+              <td class="num">128</td>
+              <td class="num"><b>614</b> <em>(实 534)</em></td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+              <td class="num"><b>64.41*</b></td>
+              <td class="num">—</td>
+              <td>TB5</td>
+              <td class="num">笔记本</td>
+            </tr>
+            <tr>
+              <td><b>M3 Ultra</b>（Apple9 · 80 核）</td>
+              <td class="num"><b>512</b></td>
+              <td class="num"><b>819</b></td>
+              <td class="num">—</td>
+              <td class="num">—</td>
+              <td class="num">未公布</td>
+              <td class="num">—</td>
+              <td>TB5</td>
+              <td class="num">桌面静音</td>
+            </tr>
+            <tr>
+              <td><b>DGX Spark</b>（<code>sm_121a</code> · 48 SM）</td>
+              <td class="num">128</td>
+              <td class="num">273 <em>(实 250)</em></td>
+              <td class="num">≈500 (1000)</td>
+              <td class="num">≈250 (500)</td>
+              <td class="num">≈125 (250)</td>
+              <td class="num">≈30.0</td>
+              <td><b>CX-7 200G RoCE</b></td>
+              <td class="num">140W / $6950</td>
+            </tr>
+            <tr>
+              <td><b>AGX Thor MAXN</b>（<code>sm_110a</code> · 20 SM）</td>
+              <td class="num">128</td>
+              <td class="num">273</td>
+              <td class="num"><b>1035</b> (2070)</td>
+              <td class="num"><b>517</b> (1035)</td>
+              <td class="num">≈258.5 (517)</td>
+              <td class="num">8.06</td>
+              <td>4×25G（无 RoCE）</td>
+              <td class="num">130W / $5499</td>
+            </tr>
+            <tr>
+              <td><b>AGX Thor 120W</b>（默认档）</td>
+              <td class="num">128</td>
+              <td class="num">273</td>
+              <td class="num">910 (1820)</td>
+              <td class="num">455 (910)</td>
+              <td class="num">≈227.5 (455)</td>
+              <td class="num">7.10</td>
+              <td>4×25G（无 RoCE）</td>
+              <td class="num">120W / $5499</td>
+            </tr>
+            <tr>
+              <td><b>RTX PRO 6000</b>（<code>sm_120a</code> · 188 SM）</td>
+              <td class="num">96</td>
+              <td class="num"><b>1792</b></td>
+              <td class="num"><b>2015</b> (4030)</td>
+              <td class="num"><b>1008</b> (2015)</td>
+              <td class="num"><b>504</b> (1008)</td>
+              <td class="num"><b>126.0</b></td>
+              <td>PCIe 5 ×16（无 NVL）</td>
+              <td class="num">600W</td>
+            </tr>
+            <tr>
+              <td><b>RTX PRO 6000 Max-Q</b></td>
+              <td class="num">96</td>
+              <td class="num"><b>1792</b></td>
+              <td class="num">1756 (3511)</td>
+              <td class="num">878 (1756)</td>
+              <td class="num">439 (878)</td>
+              <td class="num">109.7</td>
+              <td>PCIe 5 ×16（无 NVL）</td>
+              <td class="num">300W</td>
+            </tr>
+            <tr>
+              <td><b>IGX Thor T7000</b>（iGPU+Max-Q）</td>
+              <td class="num">128+96</td>
+              <td class="num">273+1792</td>
+              <td class="num">≈2791 (5581)</td>
+              <td class="num">≈1395 (2791)</td>
+              <td class="num">≈697 (1395)</td>
+              <td class="num">≈118</td>
+              <td>CX-7 2×200G / 双池</td>
+              <td class="num">850W / $18000</td>
+            </tr>
+            <tr>
+              <td><b>GB200 单 GPU</b>（<code>sm_100a</code>）</td>
+              <td class="num">186</td>
+              <td class="num"><b>8000</b></td>
+              <td class="num">10000 (20000)</td>
+              <td class="num">5000 (10000)</td>
+              <td class="num">2500 (5000)</td>
+              <td class="num">80.0</td>
+              <td>NVLink 5 · 1.8 TB/s</td>
+              <td class="num">1200W 液冷</td>
+            </tr>
+            <tr>
+              <td><b>GB200 双 GPU Superchip</b></td>
+              <td class="num">372</td>
+              <td class="num"><b>16000</b></td>
+              <td class="num">20000 (40000)</td>
+              <td class="num">10000 (20000)</td>
+              <td class="num">5000 (10000)</td>
+              <td class="num">160.0</td>
+              <td>NVLink 5 · 3.6 TB/s</td>
+              <td class="num">液冷机柜</td>
+            </tr>
+            <tr>
+              <td><b>GB300 单 GPU</b>（<code>sm_103a</code> Ultra）</td>
+              <td class="num"><b>279</b></td>
+              <td class="num"><b>8000</b></td>
+              <td class="num"><b>15000</b> (20000)</td>
+              <td class="num">5000 (10000)</td>
+              <td class="num">2500 (5000)</td>
+              <td class="num">80.0</td>
+              <td>NVLink 5 · 1.8 TB/s</td>
+              <td class="num">1400W 液冷</td>
+            </tr>
+            <tr>
+              <td><b>GB300 双 GPU Superchip</b></td>
+              <td class="num"><b>558</b></td>
+              <td class="num"><b>16000</b></td>
+              <td class="num"><b>30000</b> (40000)</td>
+              <td class="num">10000 (20000)</td>
+              <td class="num">5000 (10000)</td>
+              <td class="num">160.0</td>
+              <td>NVLink 5 · 3.6 TB/s</td>
+              <td class="num">液冷机柜</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">算力单位统一为 TFLOPS：主值为 Dense 稠密算力，括号内为结构化 2:4 Sparse（NVFP4 为 4:8 成对稀疏）；* 为实测值。M5 Max 官方带宽 614 GB/s（实测持续 533.96 GB/s，达 86.96%）；GB200/GB300 内存为 NVL72 可用口径（芯片上限 192/288 GB）。</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>NVIDIA 刀法 / 演进对照</th>
+              <th>给足的长板</th>
+              <th>刻意刀掉或物理受限</th>
+              <th>推理工程定位</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>RTX PRO 6000</b></td>
+              <td>1792 GB/s 带宽（6.56× Spark）+ 2015 T Dense FP4</td>
+              <td>仅 96 GB 显存、无 NVLink（装不下 100B+ 高精度原生）</td>
+              <td>单卡极速吞吐 / 高并发 30B–70B</td>
+            </tr>
+            <tr>
+              <td><b>Jetson AGX Thor</b></td>
+              <td>128 GB + <code>sm_110a</code> <code>tcgen05</code>（单 SM Tensor 4.97× Spark）</td>
+              <td>无 CX-7 RoCE（仅 4×25G MGBE）+ 带宽锁死 273 GB/s</td>
+              <td>单机高 Prefill（1.50× Spark）/ 独立边缘节点</td>
+            </tr>
+            <tr>
+              <td><b>DGX Spark GB10</b></td>
+              <td>128 GB + 板载 CX-7 200GbE RoCEv2 + 6144 核 SIMT</td>
+              <td>无 <code>tcgen05</code>/TMEM（Tensor 约半数）+ 带宽锁死 273 GB/s</td>
+              <td>4–16 台紧耦合 TP/EP 集群跑万亿级原生模型</td>
+            </tr>
+            <tr>
+              <td><b>IGX Thor T7000</b></td>
+              <td>Thor + Max-Q + CX-7 2×200G 组合</td>
+              <td>128G 与 96G 为隔离双池，跨池受 PCIe 限制，套件 $18000</td>
+              <td>工业级高算力 + 异构推理（高频专家放独显）</td>
+            </tr>
+            <tr>
+              <td><b>GB200 → GB300</b></td>
+              <td>HBM +50%（186→279 GB）+ Dense FP4 +50%（<code>K=96</code>）</td>
+              <td>主动砍掉 96.8% FP64（40→1.3 T）与 96.7% INT8（5000→165 T）</td>
+              <td>连机房液冷旗舰都在砍旧精度换 FP4 与 HBM</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>落到主流推理精度，<b><code>MLX-8bit (Q8_G64)</code> 与 <code>NVFP4</code> 的胜负规律非常清晰：小 <code>M</code> 拼「持续带宽 ÷ 有效位宽」（M5 领先 13.1%），大 <code>M</code> 与冷预填拼权重复用与原生低精度 MMA（Spark 反超，实测交点在 <code>M=8..10</code>）。</b></p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>精度与访存物理指标</th>
+              <th class="num">M5 Max · MLX-8bit</th>
+              <th class="num">M5 Max · Full BF16+LL12</th>
+              <th class="num">RTX Spark · NVFP4</th>
+              <th class="num">M5 8-bit / BF16 相对 Spark</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>等效权重位宽（bit/w）</td>
+              <td class="num">8.50</td>
+              <td class="num">12.14</td>
+              <td class="num"><b>4.50</b></td>
+              <td class="num">1.89× / 2.70×</td>
+            </tr>
+            <tr>
+              <td>每组离散量化级数</td>
+              <td class="num"><b>256</b></td>
+              <td class="num"><b>65536</b> (0-bit)</td>
+              <td class="num">16</td>
+              <td class="num"><b>16×</b> / <b>4096×</b></td>
+            </tr>
+            <tr>
+              <td>KV Cache 位宽（bit）</td>
+              <td class="num"><b>16</b> (BF16)</td>
+              <td class="num"><b>16</b> (BF16)</td>
+              <td class="num">8 (INT8)</td>
+              <td class="num">2.00× / 2.00×</td>
+            </tr>
+            <tr>
+              <td>实测持续读取带宽（GB/s）</td>
+              <td class="num"><b>533.96</b></td>
+              <td class="num"><b>533.96</b></td>
+              <td class="num">250.00</td>
+              <td class="num"><b>2.14×</b> / <b>2.14×</b></td>
+            </tr>
+            <tr>
+              <td>单位权重比特带宽（(GB/s)/bit）</td>
+              <td class="num"><b>62.82</b></td>
+              <td class="num">43.98</td>
+              <td class="num">55.56</td>
+              <td class="num"><b>1.13×</b> / 0.79×</td>
+            </tr>
+            <tr>
+              <td>硬件低精度 MMA 路径</td>
+              <td class="num">软件解包 → BF16 MPP</td>
+              <td class="num">LL12 无损 → BF16 MPP</td>
+              <td class="num"><b>硬件原生 FP4 <code>mma</code></b></td>
+              <td class="num">M≤8 M5 胜 · M≥10 Spark 胜</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 2.2 纯 Mac vs RTX Spark -->
+      <h3 class="section" id="ch2-mac-vs-spark">纯 Mac vs RTX Spark：屋顶线极限与当前压榨度</h3>
+      <p>为了摸清两块芯片的真实物理极限，我在 M5 Max 上写了 <a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">superfast（Direct-M5）</a>，绕开 Metal 3 SIMT，经 Metal 4.1 <code>MPP</code> 直驱 64.41 TFLOPS BF16 神经加速器。</p>
+      <p>在 RTX Spark 上则写了 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell（Zero-CUDA Direct）</a>，零 <code>libcuda</code>/<code>libcudart</code>，直调 OpenRM/UVM + QMD v5.0 + 用户态 MMIO 门铃。</p>
+      <p>下面三张屋顶线折线图直接给出两台机器跑 <code>Qwen4-35B-A3B</code>（1M + DFlash2）时的物理极限与当前压榨度：</p>
+
+      <figure>
+        <div class="fig-frame">
+          <img src="assets/fig3-roofline-squeeze.png" width="1920" height="810" loading="lazy" alt="图 3：M5 Max 与 RTX Spark GB10B 硬件物理极限压榨度总览" />
+          <span class="fig-zoom-hint">点击放大</span>
+        </div>
+        <figcaption>图 3：硬件物理极限压榨度总览（0% → 100% 各自持续带宽 / 算力屋顶）</figcaption>
+      </figure>
+
+      <figure>
+        <div class="fig-frame">
+          <img src="assets/fig4-roofline-q8-vs-nvfp4.png" width="1920" height="810" loading="lazy" alt="图 4：主力量化精度屋顶线折线图：Apple M5 Max (MLX-8bit) vs RTX Spark GB10B (NVFP4)" />
+          <span class="fig-zoom-hint">点击放大</span>
+        </div>
+        <figcaption>图 4：主力量化精度屋顶线：M5 Max (MLX-8bit) vs RTX Spark GB10B (NVFP4)（M≤8 带宽主导 M5 胜，M≥10 原生 FP4 矩阵核 Spark 胜）</figcaption>
+      </figure>
+
+      <figure>
+        <div class="fig-frame">
+          <img src="assets/fig5-roofline-gb10b.png" width="1860" height="840" loading="lazy" alt="图 5：RTX Spark GB10B Zero-CUDA 物理屋顶线与 C=1..64 并发扩展" />
+          <span class="fig-zoom-hint">点击放大</span>
+        </div>
+        <figcaption>图 5：RTX Spark GB10B (sm_121a) 单步带宽逼近度（89%–96%）与 C=1..64 吞吐扩展（C=64 突破 537.8 tok/s）</figcaption>
+      </figure>
+
+      <p><b>M5 Max 压榨现状</b>：<code>M=1..2</code> 单步已压至 533.96 GB/s 持续带宽极限的 <b>83.7%–85.7%</b>，<code>M≥10</code> 受 0-ULP SIMT 向量归约与解包约束回落至 39.5%，<code>M=4096</code> 冷预填受 30 层 GDN 串行递推卡在 MPP 算力屋顶的 <b>31.4%–34.6%</b>（有效 20.3–22.3 TFLOPS）。</p>
+      <p><b>RTX Spark 压榨现状</b>：Zero-CUDA Direct 在 <code>M=1..16</code> 全程将 250 GB/s 持续带宽压至 <b>90.3%–94.1%</b>（剩 1.0–2.2 ms 为 40 层串行尾气泡与 L2 争抢），<code>C=64</code> 达 <b>537.76 tok/s</b>，开放式单流受预测熵封顶已撞死物理墙。</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>屋顶线工况（Qwen4-35B-A3B）</th>
+              <th class="num">M5 8-bit 极限 / 实测</th>
+              <th class="num">M5 8-bit 压榨率</th>
+              <th class="num">M5 BF16 极限 / 实测</th>
+              <th class="num">M5 BF16 压榨率</th>
+              <th class="num">Spark NVFP4 极限 / 实测</th>
+              <th class="num">Spark 压榨率</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>M=1</code> 单步延迟（ms）</td>
+              <td class="num">6.90 / <b>8.25</b></td>
+              <td class="num"><b>83.7%</b></td>
+              <td class="num">10.32 / 12.05</td>
+              <td class="num"><b>85.7%</b></td>
+              <td class="num">11.95 / 13.03</td>
+              <td class="num"><b>91.7%</b></td>
+            </tr>
+            <tr>
+              <td><code>M=2</code> 单步延迟（ms）</td>
+              <td class="num">7.55 / <b>8.87</b></td>
+              <td class="num"><b>85.1%</b></td>
+              <td class="num">11.50 / 13.78</td>
+              <td class="num"><b>83.5%</b></td>
+              <td class="num">13.34 / 14.76</td>
+              <td class="num"><b>90.3%</b></td>
+            </tr>
+            <tr>
+              <td><code>M=4</code> 单步延迟（ms）</td>
+              <td class="num">8.73 / <b>11.33</b></td>
+              <td class="num">77.1%</td>
+              <td class="num">14.12 / 16.70</td>
+              <td class="num"><b>84.5%</b></td>
+              <td class="num">15.19 / 16.17</td>
+              <td class="num"><b>93.9%</b></td>
+            </tr>
+            <tr>
+              <td><code>M=8</code> 单步延迟（ms）</td>
+              <td class="num">9.84 / <b>16.44</b></td>
+              <td class="num">59.9%</td>
+              <td class="num">17.01 / 21.33</td>
+              <td class="num">79.7%</td>
+              <td class="num">17.47 / 18.61</td>
+              <td class="num"><b>93.9%</b></td>
+            </tr>
+            <tr>
+              <td><code>M=12</code> 单步延迟（ms）</td>
+              <td class="num">11.40 / 22.72</td>
+              <td class="num">50.2%</td>
+              <td class="num">18.98 / 26.44</td>
+              <td class="num">71.8%</td>
+              <td class="num">19.05 / <b>20.24</b></td>
+              <td class="num"><b>94.1%</b></td>
+            </tr>
+            <tr>
+              <td><code>M=16</code> 单步延迟（ms）</td>
+              <td class="num">11.80 / 29.91</td>
+              <td class="num">39.5%</td>
+              <td class="num">20.53 / 32.68</td>
+              <td class="num">62.8%</td>
+              <td class="num">20.28 / <b>21.58</b></td>
+              <td class="num"><b>94.0%</b></td>
+            </tr>
+            <tr>
+              <td><code>M=4096</code> 预填单块（ms）</td>
+              <td class="num">373.5 / 1080.1</td>
+              <td class="num">34.6%</td>
+              <td class="num">373.5 / 1187.5</td>
+              <td class="num">31.4%</td>
+              <td class="num">127.5K <b>3390 tok/s</b></td>
+              <td class="num">快 M5 1.18×</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>以下为 80 题同口径（<code>paired_m5.py</code>、<code>T=0</code>）4 后端纯数字直出对比，基于 <code>superfast</code>（<code>515ec6e</code>）与 <code>superfast-blackwell</code>（<code>f323607</code>）最新实测：</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>80 请求对齐项（T=0）</th>
+              <th class="num">RTX Spark<br />Zero-CUDA</th>
+              <th class="num">RTX Spark<br />CUDA*</th>
+              <th class="num">M5 Max<br />Direct (Q8)</th>
+              <th class="num">M5 Max<br />Metal (Q8)</th>
+              <th>Zero-CUDA vs M5 Direct</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>中文 <code>llm/C1</code> · E2E (tok/s)</td>
+              <td class="num">159.31</td>
+              <td class="num">160.23</td>
+              <td class="num"><b>180.98</b></td>
+              <td class="num">133.70</td>
+              <td>M5 Direct <b>1.14×</b></td>
+            </tr>
+            <tr>
+              <td>中文 <code>llm/C1</code> · TTFT (ms)</td>
+              <td class="num">63.95</td>
+              <td class="num">56.84</td>
+              <td class="num"><b>43.14</b></td>
+              <td class="num">68.58</td>
+              <td>M5 Direct <b>1.48×</b></td>
+            </tr>
+            <tr>
+              <td>英文 <code>sf/C1</code> · E2E (tok/s)</td>
+              <td class="num">115.84</td>
+              <td class="num">113.82</td>
+              <td class="num"><b>133.94</b></td>
+              <td class="num">131.42</td>
+              <td>M5 Direct <b>1.16×</b></td>
+            </tr>
+            <tr>
+              <td>英文 <code>sf/C1</code> · TTFT (ms)</td>
+              <td class="num">74.16</td>
+              <td class="num">66.25</td>
+              <td class="num"><b>60.35</b></td>
+              <td class="num">101.00</td>
+              <td>M5 Direct <b>1.23×</b></td>
+            </tr>
+            <tr>
+              <td><code>Story</code> ×3 中位 · E2E (tok/s)</td>
+              <td class="num">101.80</td>
+              <td class="num">101.06</td>
+              <td class="num"><b>148.00</b></td>
+              <td class="num">125.79</td>
+              <td>M5 Direct <b>1.45×</b></td>
+            </tr>
+            <tr>
+              <td><code>Code Rename</code> · 首次 E2E (tok/s)</td>
+              <td class="num"><b>631.79</b></td>
+              <td class="num">582.41</td>
+              <td class="num">545.10</td>
+              <td class="num">248.63</td>
+              <td>Zero-CUDA <b>1.16×</b></td>
+            </tr>
+            <tr>
+              <td><code>Code Rename</code> · 热跑 E2E (tok/s)</td>
+              <td class="num"><b>839.69</b></td>
+              <td class="num">756.04</td>
+              <td class="num">724.74</td>
+              <td class="num">314.14</td>
+              <td>Zero-CUDA <b>1.16×</b></td>
+            </tr>
+            <tr>
+              <td>中文 <code>llm/C2</code> · E2E (tok/s)</td>
+              <td class="num"><b>193.53</b></td>
+              <td class="num">208.70</td>
+              <td class="num">190.62</td>
+              <td class="num">175.35</td>
+              <td>Zero-CUDA 1.02×</td>
+            </tr>
+            <tr>
+              <td>中文 <code>llm/C2</code> · 中位 TTFT (ms)</td>
+              <td class="num">36.16</td>
+              <td class="num">73.08</td>
+              <td class="num"><b>25.80</b></td>
+              <td class="num">42.26</td>
+              <td>M5 Direct <b>1.40×</b></td>
+            </tr>
+            <tr>
+              <td>中文 <code>llm/C4</code> · E2E (tok/s)</td>
+              <td class="num"><b>284.92</b></td>
+              <td class="num">292.62</td>
+              <td class="num">232.90</td>
+              <td class="num">220.68</td>
+              <td>Zero-CUDA <b>1.22×</b></td>
+            </tr>
+            <tr>
+              <td>中文 <code>llm/C8</code> · E2E (tok/s)</td>
+              <td class="num">269.23</td>
+              <td class="num">287.93</td>
+              <td class="num"><b>270.63</b></td>
+              <td class="num">260.67</td>
+              <td>M5 Direct 1.01×</td>
+            </tr>
+            <tr>
+              <td>中文 <code>llm/C8</code> · 中位 TTFT (ms)</td>
+              <td class="num">83.24</td>
+              <td class="num">79.55</td>
+              <td class="num"><b>57.05</b></td>
+              <td class="num">75.62</td>
+              <td>M5 Direct <b>1.46×</b></td>
+            </tr>
+            <tr>
+              <td>中文 <code>llm/C16</code> 全冷 · E2E (tok/s)</td>
+              <td class="num">366.13</td>
+              <td class="num">431.66</td>
+              <td class="num"><b>378.81</b></td>
+              <td class="num">342.85</td>
+              <td>M5 Direct 1.03×</td>
+            </tr>
+            <tr>
+              <td>中文 <code>llm/C16</code> · 中位 TTFT (ms)</td>
+              <td class="num"><b>191.20</b></td>
+              <td class="num">315.88</td>
+              <td class="num">433.85</td>
+              <td class="num">568.83</td>
+              <td>Zero-CUDA <b>2.27×</b></td>
+            </tr>
+            <tr>
+              <td>混合 <code>sf/C8</code> · E2E (tok/s)</td>
+              <td class="num">246.82</td>
+              <td class="num">287.87</td>
+              <td class="num"><b>257.35</b></td>
+              <td class="num">233.05</td>
+              <td>M5 Direct 1.04×</td>
+            </tr>
+            <tr>
+              <td>混合 <code>sf/C16</code> 全冷 · E2E (tok/s)</td>
+              <td class="num"><b>328.75</b></td>
+              <td class="num">394.39</td>
+              <td class="num">323.75</td>
+              <td class="num">303.04</td>
+              <td>Zero-CUDA 1.02×</td>
+            </tr>
+            <tr>
+              <td><code>7.5K</code> 冷读 · TTFT (ms)</td>
+              <td class="num"><b>2085.81</b></td>
+              <td class="num">1880.05</td>
+              <td class="num">2830.94</td>
+              <td class="num">5412.49</td>
+              <td>Zero-CUDA <b>1.36×</b></td>
+            </tr>
+            <tr>
+              <td><code>29.3K</code> 冷读 · TTFT (ms)</td>
+              <td class="num"><b>7775.29</b></td>
+              <td class="num">7188.70</td>
+              <td class="num">10611.76</td>
+              <td class="num">20980.17</td>
+              <td>Zero-CUDA <b>1.36×</b></td>
+            </tr>
+            <tr>
+              <td><code>127.5K</code> 冷读 · TTFT (s)</td>
+              <td class="num"><b>37.61</b></td>
+              <td class="num">35.00</td>
+              <td class="num">44.54</td>
+              <td class="num">126.61</td>
+              <td>Zero-CUDA <b>1.18×</b></td>
+            </tr>
+            <tr>
+              <td><code>29.3K</code> 换问 <code>change_1</code> · TTFT (ms)</td>
+              <td class="num">52.09</td>
+              <td class="num">45.27</td>
+              <td class="num"><b>47.96</b></td>
+              <td class="num">171.19</td>
+              <td>M5 Direct <b>1.09×</b></td>
+            </tr>
+            <tr>
+              <td><code>127.5K</code> 同文档换问 · TTFT (ms)</td>
+              <td class="num">65.94</td>
+              <td class="num">56.75</td>
+              <td class="num"><b>58.42</b></td>
+              <td class="num">202.00</td>
+              <td>M5 Direct <b>1.13×</b></td>
+            </tr>
+            <tr>
+              <td><code>127.5K</code> 原样重问 · TTFT (ms)</td>
+              <td class="num">5.74</td>
+              <td class="num">1.56</td>
+              <td class="num"><b>2.82</b></td>
+              <td class="num">2.87</td>
+              <td>M5 Direct <b>2.04×</b></td>
+            </tr>
+            <tr>
+              <td>冷启动至 <code>/health</code> (s)</td>
+              <td class="num"><b>1.88</b></td>
+              <td class="num">1.63</td>
+              <td class="num">2.00</td>
+              <td class="num">1.65</td>
+              <td>Zero-CUDA 1.06×</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">*注：归档 CUDA（<code>8d73939</code>）跑在旧 <code>--spec 32</code> 参数下；同二进制同参数 ABBA（137 请求）中，Zero-CUDA Direct 单流几何平均 210.54 tok/s、C64 537.76 tok/s，全面领先 CUDA Graph 1.14×–1.46×、领先 Basalt 1.48×–3.36× 且 137/137 逐字节一致。</p>
+
+      <h3 class="section" id="ch2-buy">最终采购建议</h3>
+      <p>多机紧耦合 TP 务必选带 200GbE ConnectX-7 的 DGX Spark（Apple 另提供 Thunderbolt RDMA 与 MLX 分布式方案，小规模 Mac 集群可单独评估）。</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>跑什么模型</th>
+              <th>主线精度</th>
+              <th>建议设备与台数</th>
+              <th>实测参考速度</th>
+              <th>定位</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>Qwen4-35B-A3B</b></td>
+              <td>BF16 (LL12) / MLX-8bit</td>
+              <td><b>1× MacBook Pro M5 Max 128G</b></td>
+              <td>BF16 122–572 / 8-bit 181–725</td>
+              <td>便携零损个人主力</td>
+            </tr>
+            <tr>
+              <td><b>NemoChonk-95B</b> / 30B–70B</td>
+              <td>MXFP8+MXFP4 / NVFP4</td>
+              <td><b>1× RTX Spark</b> / <b>AGX Thor</b> / <b>PRO 6000</b></td>
+              <td>N1X C1 20–32（95B）；Qwen4 C64 538</td>
+              <td>单机低比特 / 高吞吐节点</td>
+            </tr>
+            <tr>
+              <td><b>Qwen4-35B</b> / <b>GLM-5.3-Flash</b></td>
+              <td>BF16 / FP8</td>
+              <td><b>1× Mac Studio M3 Ultra 512G</b></td>
+              <td>C1 115–969 / 64 槽 908</td>
+              <td>静音大内存单机旗舰</td>
+            </tr>
+            <tr>
+              <td><b>DeepSeek-V4.1-Flash</b></td>
+              <td>FP8+FP4（盘读 Engram）</td>
+              <td><b>4× DGX Spark</b>（无交换机环）</td>
+              <td>C1 50–68 / 993K 通过</td>
+              <td>零交换机入门 1M 集群</td>
+            </tr>
+            <tr>
+              <td><b>NemoChonk-422B</b> / <b>GLM-5.3</b></td>
+              <td>BF16+MXFP4 / FP8</td>
+              <td><b>8× DGX Spark + 1× CRS804</b></td>
+              <td>C1 30–51 / 7.6M 池</td>
+              <td>单交换域甜点集群</td>
+            </tr>
+            <tr>
+              <td><b>GLM-5.4</b> / <b>Kimi K3.1 Pro</b></td>
+              <td>MXFP8 / MXFP4+BF16</td>
+              <td><b>16× DGX Spark + 2× CRS804 + 8 DAC</b></td>
+              <td>GLM 1.032M 全通；Kimi 1M 全通 C32 153</td>
+              <td>万亿级桌面旗舰唯一解</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 第三章：原来的第二章（Spark16 集群实战） -->
+      <h2 class="chapter" id="ch3">三、16 台 DGX Spark 集群实战：机架、组网与裸金属引擎</h2>
+
+      <h3 class="section" id="ch3-rack">物理机架与双路供电</h3>
+      <p>16 机机架开源于 <a href="https://github.com/doge-rgb/spark16" target="_blank" rel="noopener noreferrer">doge-rgb/spark16</a>，88 个零支撑打印件（5.87 kg ASA/ABS，禁 PLA）解耦为 4 座 4 层计算塔 + 1 座交换机塔（顶高 334.4 mm，单机轻抬 6 mm 前向热抽换）。</p>
+      <p>背部配 4 通道 DAC 理线梳、R40 侧翼鞍座与 4 座 11 mm 镂空 <code>ADP-240KB</code> 电源坞；2 根 1U 12 口 <code>IEC C13</code> PDU 分接两条独立墙面空开回路（每路满载 ~1.68 kW），各带 8 节点与交换机冗余电源。</p>
 
       <div class="figure-pair">
         <figure>
           <div class="fig-frame">
-            <img src="assets/fig2-rack-front.png" width="1865" height="1460" loading="lazy" alt="图 2：Spark16 v2 分体独立机塔（4 座计算塔 + 1 座交换机塔，顶高 334.4 mm）" />
+            <img src="assets/fig2-rack-front.png" width="1865" height="1460" loading="lazy" alt="图 6：Spark16 v2 分体独立机塔（4 座计算塔 + 1 座交换机塔，顶高 334.4 mm）" />
             <span class="fig-zoom-hint">点击放大</span>
           </div>
-          <figcaption>图 2：Spark16 v2 分体独立机塔（4 座计算塔 + 1 座交换机塔，顶高 334.4 mm）</figcaption>
+          <figcaption>图 6：Spark16 v2 分体独立机塔（顶高 334.4 mm）</figcaption>
         </figure>
         <figure>
           <div class="fig-frame">
-            <img src="assets/fig3-rack-rear.png" width="2032" height="1453" loading="lazy" alt="图 3：背部 DAC 理线梳、ADP-240KB 烟囱电源坞与双路 1U C13 PDU" />
+            <img src="assets/fig3-rack-rear.png" width="2032" height="1453" loading="lazy" alt="图 7：背部 DAC 理线梳、ADP-240KB 烟囱电源坞与双路 1U C13 PDU" />
             <span class="fig-zoom-hint">点击放大</span>
           </div>
-          <figcaption>图 3：背部 DAC 理线梳、ADP-240KB 烟囱电源坞与双路 1U C13 PDU</figcaption>
+          <figcaption>图 7：背部 DAC 理线梳、ADP-240KB 电源坞与双路 1U C13 PDU</figcaption>
         </figure>
       </div>
 
-      <h3 class="section" id="ch2-network">双岛 200GbE 组网</h3>
-      <p>集群采用 2 台无上联的 <code>MikroTik CRS804-4DDQ-hRM</code>（各拆出 8×200GbE 带 A/B 两岛）加 8 根 200GbE QSFP56 跨岛直连铜缆，构成 1.6 Tb/s 单向（3.2 Tb/s 全双工）二分带宽的 <span class="math">K<sub>2</sub> &#x25A1; K<sub>8</sub></span> 拓扑。</p>
-      <p>每台 GB10 的双口 ConnectX-7 跨接两条 PCIe Gen5 x4 链路，全群共 <b>32 个物理 200G 口 / 64 个逻辑 HCA</b>，双 rail 聚合实测 23.5 GB/s、16 B 单跳 RDMA 延迟 1.43 µs。</p>
-      <p>仅 Rank 0 在 <code>127.0.0.1</code> 回环监听，控制机零权重落盘，五套 1M 权重只读共存于各节点 NVMe 并经 <code>fleet.lock</code> 互斥热切换。</p>
+      <h3 class="section" id="ch3-network">双岛 200GbE 组网</h3>
+      <p>2 台无上联 <code>MikroTik CRS804-4DDQ-hRM</code>（各带 8 节点）加 8 根 200GbE QSFP56 跨岛直连铜缆，构成 1.6 Tb/s 单向（3.2 Tb/s 全双工）二分带宽的 <span class="math">K<sub>2</sub> &#x25A1; K<sub>8</sub></span> 拓扑。</p>
+      <p>全群共 <b>32 个物理 200G 口 / 64 个逻辑 HCA</b>，双 rail 聚合 23.5 GB/s、16 B 单跳 RDMA 延迟 1.43 µs；五套 1M 权重只读驻留各节点 NVMe，由 <code>fleet.lock</code> 互斥热切换。</p>
 
       <figure>
         <div class="fig-frame">
-          <img src="assets/fig4-network-topology.png" width="2220" height="1386" loading="lazy" alt="图 4：16 节点 DGX Spark 双岛 200GbE 物理拓扑与五模型部署架构" />
+          <img src="assets/fig4-network-topology.png" width="2220" height="1386" loading="lazy" alt="图 8：16 节点 DGX Spark 双岛 200GbE 物理拓扑与五模型部署架构" />
           <span class="fig-zoom-hint">点击放大</span>
         </div>
-        <figcaption>图 4：16 节点 DGX Spark 双岛 200GbE 物理拓扑与五模型部署架构</figcaption>
+        <figcaption>图 8：16 节点 DGX Spark 双岛 200GbE 物理拓扑与五模型部署架构</figcaption>
       </figure>
 
       <div class="table-wrap">
@@ -851,253 +1441,183 @@
             <tr>
               <th>关键网络项</th>
               <th>实测配置 / 数值</th>
-              <th>工程避坑与消融实证</th>
+              <th>工程避坑</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>CRS804 交换机端口</td>
-              <td>强制 <code>200G-baseCR4</code>，关自动协商</td>
-              <td>出厂自动协商起不来；管理口须与 <code>fabric</code> 桥隔离防 mDNS 串扰</td>
+              <td>CRS804 端口</td>
+              <td>强制 <code>200G-baseCR4</code>，关自协商</td>
+              <td>出厂自协商起不来；管理口须与 <code>fabric</code> 桥隔离防 mDNS 串扰</td>
             </tr>
             <tr>
-              <td>RoCEv2 QP 参数</td>
+              <td>RoCEv2 QP</td>
               <td><code>IBV_MTU_1024</code> + <code>gid_index=3</code></td>
-              <td>1500 B 以太网下写死 <code>IBV_MTU_4096</code> 会在交换机静默丢包</td>
+              <td>1500 B 以太网下 <code>IBV_MTU_4096</code> 静默丢包</td>
             </tr>
             <tr>
-              <td>8 路 vs 7 路跨岛直连</td>
+              <td>8 路 vs 7 路直连</td>
               <td>必须 64/64 HCA 全 200G 在线</td>
               <td>缺 1 根线产生 9.4× 桥接热点：Kimi 步时 129.9→148.6 ms；GLM-5.4 降 26%</td>
             </tr>
-            <tr>
-              <td>控制面流量路径</td>
-              <td>&gt;99.999% 走有线 ConnectX-7</td>
-              <td>规避 Wi-Fi 百毫秒级抖动与重传卡顿</td>
-            </tr>
           </tbody>
         </table>
       </div>
 
-      <h3 class="section" id="ch2-community">社区推理栈（SGLang / vLLM）</h3>
-      <p>社区 16 机部署代码开源于 <a href="https://github.com/doge-rgb/spark16-inference" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-inference</a>，采用“6 条上游 SM121 PR + SHA-256 只读热补丁 + 自定义 <code>libibverbs</code> 与 8 路 <code>OwnerCache</code>”三层架构，为 Kimi 每卡省出 13.47 GiB 显存并把 10 KiB AllReduce 从 ~320 µs 压至 44.3 µs。</p>
-      <p>下表汇总四套主力 1M 模型在社区栈上的实测基线：</p>
+      <h3 class="section" id="ch3-community">社区推理栈（SGLang / vLLM）</h3>
+      <p>社区 16 机部署代码开源于 <a href="https://github.com/doge-rgb/spark16-inference" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-inference</a>，采用“6 条上游 SM121 PR + 只读热补丁 + 自定义 <code>libibverbs</code> 与 8 路 <code>OwnerCache</code>”，将 10 KiB AllReduce 从 ~320 µs 压至 44.3 µs：</p>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>模型（来源与精度）</th>
-              <th>框架与并行</th>
-              <th>单流 Decode (Committed/Visible)</th>
-              <th>C=8 整批</th>
-              <th>长上下文实测状态</th>
+              <th>模型（精度）</th>
+              <th>并行与投机</th>
+              <th class="num">单流 Decode (tok/s)</th>
+              <th class="num">C=8 (tok/s)</th>
+              <th>1M 实测状态</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><b>DeepSeek-V4.1-Flash-1214</b><br />社区 NVFP4 + Engram</td>
-              <td>SGLang 定制栈<br />TP16/EP8 + DSpark6</td>
-              <td><b>140.6 均 / 156.2 峰</b><br />Vis 178.7–194.2</td>
-              <td><b>343.5 tok/s</b><br />TTFT 555 ms</td>
-              <td><b>1.032M 全通</b>：冷 247.2 s / 热 1.89 s，三针全过</td>
+              <td><b>DeepSeek-V4.1-Flash-1214</b> (NVFP4)</td>
+              <td>TP16/EP8 + DSpark6</td>
+              <td class="num"><b>140.6</b>（峰 156.2）</td>
+              <td class="num"><b>343.5</b></td>
+              <td><b>1.032M 全通</b>：冷 247.2 s / 热 1.89 s</td>
             </tr>
             <tr>
-              <td><b>GLM-5.4-Uncensored</b><br />同格式衍生 MXFP8</td>
-              <td>SGLang 定制栈<br />TP16/EP8 + MTP-5</td>
-              <td><b>35.4 均 / 37.3 峰</b><br />Vis 43.4 / 47.4</td>
-              <td><b>69.1 tok/s</b><br />TTFT 1.34 s</td>
-              <td><b>1.032M 全通</b>：冷 2792 s / 热 12.7 s，余量 47.4 GiB/卡</td>
+              <td><b>GLM-5.4-Uncensored</b> (MXFP8)</td>
+              <td>TP16/EP8 + MTP-5</td>
+              <td class="num"><b>35.4</b>（峰 37.3）</td>
+              <td class="num"><b>69.1</b></td>
+              <td><b>1.032M 全通</b>：冷 2792 s / 热 12.7 s，余 47.4 GiB/卡</td>
             </tr>
             <tr>
-              <td><b>Kimi K3.1 Pro DERISKED-v2</b><br />同格式衍生 BF16+MXFP4</td>
-              <td>SGLang R6v4/R6v5<br />TP16/EP8 + DSpark8</td>
-              <td><b>28.2 长思考均</b><br />代码 37.6 (Vis 46.8)</td>
-              <td><b>49.9 tok/s</b><br /><em>（配置限 C8）</em></td>
-              <td>65K 冷 99.2 s / 热 0.53 s 全过；近 1M 于 112.6K 触发 VRM 85.5 °C 保护失败</td>
+              <td><b>Kimi K3.1 Pro</b> (BF16+MXFP4)</td>
+              <td>TP16/EP8 + DSpark8</td>
+              <td class="num">28.2（代码 37.6）</td>
+              <td class="num">49.9</td>
+              <td>65K 全过；112.6K 触发 VRM 85.5 °C 保护失败</td>
             </tr>
             <tr>
-              <td><b>NemoChonk-Flash-422B</b><br />官方原版 BF16+MXFP4</td>
-              <td>Mistral 修改版 vLLM<br />8 机 TP8 + MTP-3</td>
-              <td><b>30.4–43.6 E2E</b><br />Decode 31.4–51.3</td>
-              <td>未测</td>
-              <td>7.60M 物理 KV 池，权重 35.8 GiB/卡，双协议工具通过，满 1M 未测</td>
+              <td><b>NemoChonk-Flash-422B</b> (BF16+MXFP4)</td>
+              <td>8 机 TP8 + MTP-3</td>
+              <td class="num">31.4–51.3</td>
+              <td class="num">—</td>
+              <td>7.60M 物理 KV 池，35.8 GiB/卡（满 1M 未测）</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <h3 class="section" id="ch2-spark16-fast">裸金属引擎 spark16-fast：直接写 CUDA</h3>
-      <p>为摆脱 SGLang 的 18 GiB 镜像、210–300 s 启动与 Python/拆图税，我让 AI 用纯 C++20、<code>sm_121a</code> CUDA 与 <code>libibverbs</code> 从零编写了 <b>15.3 MiB</b> 裸金属引擎 <a href="https://github.com/doge-rgb/spark16-fast" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-fast</a>。</p>
-      <p>引擎手写零溢出 <code>m16n8k32</code> MoE 核（冷 DRAM 236–257 GB/s）、64-HCA 无锁 RDMA（14 KiB AR16 20.52 µs）、8 路 <code>OwnerCache</code> 与 Delta-Log KDA（955 KB/行），支持无损 BF16 / 在线 MXFP8 切换及贪婪与随机采样（<code>T=1.0, top_p=0.95</code>）双模式位精确树验证。</p>
-      <p>实测它在系统工程与并发扩展上大幅领先，但单流开投机与冷预填仍有巨大优化空间：</p>
+      <h3 class="section" id="ch3-spark16-fast">裸金属引擎 spark16-fast：Zero-CUDA Direct 与 1M 全通</h3>
+      <p>为彻底甩掉 SGLang 的 18 GiB 镜像、Python/拆图税与 VRM 过热停机，我让 AI 从零编写了 <b>Zero-CUDA Direct-Blackwell</b> 裸金属引擎 <a href="https://github.com/doge-rgb/spark16-fast" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-fast</a>（<code>libs16_fast.so</code> 仅 <b>6.28 MiB</b>，打包 337 个零溢出 <code>sm_121a</code> 内核，运行期零 <code>libcuda</code>/<code>libcudart</code>/Python/NCCL）。</p>
+      <p>引擎经 OpenRM/UVM <code>ioctl</code>、4096 槽 <code>GPFIFO</code> 与用户态 MMIO 门铃推进 371 段 RoCEv2 通信，启动期在线将权重重排为 <code>EP=2 / MoE-TP=8</code> 并配合 <code>DSpark W=24</code> 树验证与 <code>--dense-mxfp8</code>。</p>
+      <p>最新实测已完成 <b>1031168 token（1M）冷热三针检索全通</b>：冷读 26.34 min（652.6 tok/s，VRM 峰值仅 77.7 °C），换问复用 99.992% 输入仅耗时 <b>530.9 ms</b>（提速 <b>2976.2×</b>），单流、并发与长文全面反超 SGLang：</p>
 
       <figure>
         <div class="fig-frame">
-          <img src="assets/fig5-stack-vs-baremetal.png" width="2220" height="1080" loading="lazy" alt="图 5：社区 SGLang 三层定制栈 vs 裸金属 spark16-fast 架构对比" />
+          <img src="assets/fig9-spark16-roofline.png" width="2220" height="1560" loading="lazy" alt="图 9：16 台 DGX Spark 物理 Roofline 理论上限与 spark16-fast Zero-CUDA 1M 实测" />
           <span class="fig-zoom-hint">点击放大</span>
         </div>
-        <figcaption>图 5：社区 SGLang 三层定制栈 vs 裸金属 spark16-fast 架构对比</figcaption>
+        <figcaption>图 9：16 台 DGX Spark (3.92 TB/s · 3.42 PFLOPS MXFP8/4) 4 面板物理 Roofline 与 1M 实测对比</figcaption>
       </figure>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>指标（Kimi K3.1 Pro DERISKED-v2）</th>
-              <th>spark16-fast<br />（在线 MXFP8）</th>
-              <th>spark16-fast<br />（无损 BF16）</th>
-              <th>SGLang 基线<br />（无损 BF16）</th>
-              <th>对比结论与口径</th>
+              <th>Kimi K3.1 Pro (2.78T) 实测项</th>
+              <th class="num">spark16-fast<br />Zero-CUDA (MXFP8)</th>
+              <th class="num">SGLang 基线<br />(BF16)</th>
+              <th class="num">对比 SGLang</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>关闭投机 Decode（W=1, T=0）</td>
-              <td><b>19.01 tok/s</b> (52.3 ms)</td>
-              <td><b>16.20 tok/s</b> (62 ms)</td>
-              <td>12.50 tok/s (80.0 ms)</td>
-              <td>纯 Decode 快 <b>1.52× / 1.30×</b></td>
+              <td><code>python_codegen</code> (high) · E2E (tok/s)</td>
+              <td class="num"><b>64.30</b> (Dec 65.25)</td>
+              <td class="num">37.31</td>
+              <td class="num"><b>1.72×</b></td>
             </tr>
             <tr>
-              <td>单流质量 4 题 E2E（代码/数学/中文/工具）</td>
-              <td><b>43.1</b> / <b>37.3</b> / <b>20.2</b> / 21.5</td>
-              <td>未测</td>
-              <td>37.3 / 32.8 / 16.1 / <b>23.8</b></td>
-              <td>0.90×–1.25×；短首字落后（637–1039 vs 408–826 ms）</td>
+              <td><code>math_reasoning</code> (max) · E2E (tok/s)</td>
+              <td class="num"><b>52.84</b></td>
+              <td class="num">32.76</td>
+              <td class="num"><b>1.61×</b></td>
             </tr>
             <tr>
-              <td>长思考 3 题均值（W=8，1K vs 3K 输出）</td>
-              <td><b>28.53</b> <em>(随机 28.43)</em></td>
-              <td>32.25 <em>(独立测)</em></td>
-              <td>28.05 <em>(不支持随机)</em></td>
-              <td>约 1.02×；贪婪+随机 6 组达成 <code>W=1==W=8</code> 一致</td>
+              <td><code>chinese_qa</code> (max) · E2E (tok/s)</td>
+              <td class="num"><b>29.34</b></td>
+              <td class="num">16.14</td>
+              <td class="num"><b>1.82×</b></td>
             </tr>
             <tr>
-              <td>并发整批（C=4 / C=8 / C=16 / C=32）</td>
-              <td><b>49.3 / 60.1 / 87.4 / 118.0</b></td>
-              <td>C16 短批 <b>103.2</b></td>
-              <td>46.0 / 49.9 / 未测 / 未测</td>
-              <td>C32 达 SGLang C8 峰值的 <b>2.36×</b>（注：reasoning 吞吐，Fast C8 TTFT 较慢）</td>
+              <td><code>multi_turn_tools</code> 首轮 / 末轮 · E2E (tok/s)</td>
+              <td class="num"><b>44.45 / 41.72</b></td>
+              <td class="num">23.42 / 23.78</td>
+              <td class="num"><b>1.90× / 1.75×</b></td>
             </tr>
             <tr>
-              <td>8K / 32K 冷 Prefill &amp; 换问 TTFT</td>
-              <td>冷 405 / 401 tok/s<br />换问 <b>373 ms</b> / 20.8 s</td>
-              <td>65K 历史 158.5</td>
-              <td>冷 <b>604 / 648</b> tok/s<br />换问 537 / <b>547 ms</b></td>
-              <td>冷读仅 62%–67%；8K 首非空快 1.44×（首正文 15.8s）；32K 遇快照悬崖</td>
+              <td>关投机 <code>W=1</code> 三题均 Decode (tok/s)</td>
+              <td class="num"><b>21.84</b></td>
+              <td class="num">12.50</td>
+              <td class="num"><b>1.75×</b></td>
             </tr>
             <tr>
-              <td>冷启动 / 常驻余量 / 产物体积 / AR16</td>
-              <td><b>31.0 s</b> / <b>8.9–10.2G</b> / <b>15.3M</b> / <b>20.5 µs</b></td>
-              <td><b>31.6 s</b> / <b>8.8G</b> / <b>15.3M</b> / <b>20.5 µs</b></td>
-              <td>210–300 s / 5.1G / ~18G / 44.3 µs</td>
-              <td>启动快 <b>6.8–9.7×</b>，多留 3.8–5.1 GiB；观测 VRM 74.8–78.4 °C</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <figure>
-        <div class="fig-frame">
-          <img src="assets/fig6-spark16-fast-benchmark.png" width="2220" height="1170" loading="lazy" alt="图 6：spark16-fast 相对 SGLang 基线实测倍率与尚未释放的优化空间" />
-          <span class="fig-zoom-hint">点击放大</span>
-        </div>
-        <figcaption>图 6：spark16-fast 相对 SGLang 基线实测倍率与尚未释放的优化空间</figcaption>
-      </figure>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>状态</th>
-              <th>优化模块</th>
-              <th>当前源码现状 / 卡点</th>
-              <th>已兑现结果 / 未测 Roofline 目标</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>已优化</b></td>
-              <td>底座、核、通信与状态</td>
-              <td>零 Python <code>pread</code>、<code>sm_121a</code> 核、64-HCA 无锁 RDMA、<code>WholePassGraph(M≤32)</code> 共享专家重叠、OwnerCache + Delta-Log KDA</td>
-              <td>实测：31 s 启动、236–257 GB/s 带宽核、20.5 µs AR16、C32 118 tok/s、双模式位精确验证</td>
+              <td>长思考三题均 <code>W=24</code> · E2E / Decode (tok/s)</td>
+              <td class="num"><b>39.81 / 40.54</b> <em>(随机 35.92)</em></td>
+              <td class="num">28.05 / 28.15</td>
+              <td class="num"><b>1.42×</b></td>
             </tr>
             <tr>
-              <td><b>未优化 P0</b></td>
-              <td>冷 Prefill 切 EP16+SP16</td>
-              <td>当前 <code>part16</code> 为 <code>EP8×MoE-TP2</code> 导致 <code>use_sp16=false</code> 全员重复算；EP16 原型含逐层 D2H 同步与 CPU 组包</td>
-              <td>目标：65K 逻辑 MoE 通信 ~61.6 GB/卡，BF16 冷读 401 → <b>6000–6800 tok/s（未测）</b></td>
+              <td>并发 <code>C=4 / C=8</code> 整批 E2E (tok/s)</td>
+              <td class="num"><b>69.48 / 87.99</b></td>
+              <td class="num">45.95 / 49.89</td>
+              <td class="num"><b>1.51× / 1.76×</b></td>
             </tr>
             <tr>
-              <td><b>未优化 P0</b></td>
-              <td>32K 换问快照悬崖</td>
-              <td><code>kParkInterval=8192</code> 粗粒度快照，换问绕开 32704 后退至 24576 重算 8195 tok（~20.4 s）</td>
-              <td>改进：保留远端 8K 稀疏快照 + 文档/消息边界定向快照与尾部加密 → 压回亚秒级</td>
+              <td>并发 <code>C=16 / C=32</code> 整批 E2E (tok/s)</td>
+              <td class="num"><b>122.95 / 153.00</b></td>
+              <td class="num">—（上限 C8）</td>
+              <td class="num"><b>2.46× / 3.07×</b></td>
             </tr>
             <tr>
-              <td><b>未优化 P1</b></td>
-              <td>单步延迟与投机接受率</td>
-              <td>419 次通信（W8 112 KiB 超 28 KiB 2 跳阈值）+ GPU-CPU Doorbell 串行（禁直写 NIC MMIO）+ 分立图；r9 均接受仅 2.76 tok（步时 101 ms）</td>
-              <td>目标：无损 M=1 下限 ~38.2 ms；若步时压至 ~64 ms 且接受达 4.5–6.5 → <b>70–102 tok/s（未测）</b></td>
+              <td><code>8K / 32K / 65K</code> 冷预填 (tok/s)</td>
+              <td class="num"><b>744.0 / 861.7 / 836.9</b></td>
+              <td class="num">604.3 / 648.2 / 660.9</td>
+              <td class="num"><b>1.23×–1.33×</b></td>
             </tr>
             <tr>
-              <td><b>未优化 P2</b></td>
-              <td>高并发摊薄（C64–256）</td>
-              <td>Dense 拐点 M≈437，MXFP4 理想单专家 M_e≈232（C256 均 36.6 行/专家，主靠权重摊薄与专家复用）</td>
-              <td>s16sim 预测短上下文（≤4.1K）<b>816–2623 tok/s（未测）</b>，受 KV 切分、8.52G KDA 与 VRM 约束</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- 第三章 -->
-      <h2 class="chapter" id="ch3">三、单机对决：Mac vs RTX Spark</h2>
-
-      <h3 class="section" id="ch3-engines">重写单机引擎：superfast 与 superfast-blackwell</h3>
-      <p>为测出 Apple Silicon 与单机 Blackwell 的真实上限，我在三台单机上分别让 AI 手写了零框架推理引擎，并进一步给 M5 Max 与 RTX Spark 补齐了绕开高层图形/驱动抽象的 <code>Direct</code> 直驱后端（与传统 <code>Metal</code> / <code>CUDA</code> 并存构建、一键切换）。</p>
-      <p>Mac 端 <a href="https://github.com/doge-rgb/superfast" target="_blank" rel="noopener noreferrer">superfast</a>（<code>main</code> 适配 M3 Ultra 512G，<a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-128g-bf16-ll12" target="_blank" rel="noopener noreferrer">M5 Metal 分支</a>与新 <a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">M5 Direct 分支</a>适配 128G 笔记本）在逐位无损 <code>LL12</code> + 外置 CPU <code>mmap</code> PLE 基础上，借 Metal 4.1 <code>MPP</code> 绕开传统 Metal 3 <code>simdgroup_matrix</code>（11.3–13.9 TFLOPS SIMT 天花板），直驱 M5 40 核每核神经加速器（63.65 TFLOPS BF16 / 120.55 TOPS INT8）并引入 GPU Indirect MoE 与结构边界快照。</p>
-      <p>Blackwell 端 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell</a> 新增默认 <b>Zero-CUDA Direct</b> 后端，运行期零链接 <code>libcuda.so.1</code> / <code>libcudart.so</code>，直接经 OpenRM/UVM <code>ioctl</code>、GPFIFO、QMD v5.0 与用户态 MMIO 门铃驱动 <code>sm_121a</code> 托管 Qwen4 1M。</p>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>平台与后端（Qwen4-35B-A3B 1M）</th>
-              <th>对比基线</th>
-              <th>冷启动</th>
-              <th>单流日常 / 代码重构 E2E</th>
-              <th>并发与长文换问亮点</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>M3 Ultra 512G · Metal</b><br /><a href="https://github.com/doge-rgb/superfast" target="_blank" rel="noopener noreferrer">superfast (main)</a></td>
-              <td>oMLX 0.8.9<br />同满血 BF16</td>
-              <td><b>10.0 s</b> vs 41.0 s<br />（快 4.10×）</td>
-              <td>Python <b>187.2</b> vs 92.2<br />重构 <b>969</b> vs 194 tok/s</td>
-              <td>64 槽热并发 <b>907.7 tok/s</b>（oMLX &gt;40 拒单）；146.6K 换问 <b>140 ms</b>（快 23.9×）</td>
+              <td><code>8K / 32K / 65K</code> 换问 TTFT (ms)</td>
+              <td class="num"><b>373.3 / 380.4 / 391.2</b></td>
+              <td class="num">537.0 / 547.0 / 527.0</td>
+              <td class="num"><b>1.35×–1.44×</b></td>
             </tr>
             <tr>
-              <td><b>M5 Max 128G · Direct</b> (Full BF16)<br /><a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">superfast (M5 Direct)</a></td>
-              <td>同机 Metal 后端<br />/ oMLX 0.8.5</td>
-              <td><b>3.22 s</b> vs 4.45 / 18.24 s<br />（快 1.38× / 5.66×）</td>
-              <td>中文 <b>120.1</b> vs 54.0 / 27.2<br />重命名 <b>501.4</b> vs 181.8 / 46.7</td>
-              <td>C16 冷 <b>270.1</b>（2.07× Metal）；127.5K 冷读 <b>45.3 s</b>（3.53× Metal）换问 <b>68.8 ms</b>；省 3.46 GiB</td>
+              <td><code>1M (1031168)</code> 冷读 / 换问 TTFT</td>
+              <td class="num"><b>1580.2 s / 530.9 ms</b></td>
+              <td class="num">112.6K 过热停机</td>
+              <td class="num">冷热比 <b>2976.2×</b></td>
             </tr>
             <tr>
-              <td><b>M5 Max 128G · Direct</b> (MLX-8bit)<br /><a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">superfast (M5 Direct)</a></td>
-              <td>同机 Metal 后端<br />同 Q8_G64 准无损</td>
-              <td><b>1.84 s</b> vs 1.66 s</td>
-              <td>中文 <b>183.0</b> vs 133.7（1.37×）<br />重命名 <b>654.7</b> vs 281.4（2.33×）</td>
-              <td>中文 C8 <b>278.1</b>（TTFT 29.2 ms）/ C16 <b>366.0</b>；127.5K 冷读 <b>44.5 s</b>（2.85×）换问 <b>56.8 ms</b></td>
+              <td>冷启动至就绪 (s)</td>
+              <td class="num"><b>44.5</b></td>
+              <td class="num">210–300</td>
+              <td class="num"><b>4.72×–6.74×</b></td>
             </tr>
             <tr>
-              <td><b>RTX Spark N1X 128G · Zero-CUDA</b><br /><a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell (Direct)</a></td>
-              <td>同机 CUDA Graph<br />/ Basalt 0.10.0</td>
-              <td><b>1.87 s</b> vs 2.12 / 23.96 s<br />（快 1.13× / 12.80×）</td>
-              <td>8 题冷均 <b>200.2</b> vs 177.4 / 121.8<br />重命名 <b>666.6 / 877.8</b>（冷/热）</td>
-              <td>同参 ABBA C64 <b>511.4</b> vs 458.5 / 217.2（1.12× / 2.35×）；137/137 与 CUDA 逐字节一致</td>
+              <td>每节点最低可用内存 (GiB)</td>
+              <td class="num"><b>10.48</b></td>
+              <td class="num">5.10</td>
+              <td class="num"><b>+5.38 GiB</b></td>
+            </tr>
+            <tr>
+              <td>运行产物体积</td>
+              <td class="num"><b>6.28 MiB</b></td>
+              <td class="num">~18 GiB</td>
+              <td class="num"><b>缩减 2935×</b></td>
             </tr>
           </tbody>
         </table>
@@ -1107,299 +1627,55 @@
         <table>
           <thead>
             <tr>
-              <th>两端 Direct 直驱对比</th>
-              <th>M5 Max · Direct（绕开传统 Metal 3 SIMT）</th>
-              <th>RTX Spark N1X · Zero-CUDA Direct（零 CUDA 驱动）</th>
+              <th>16 机 Roofline 场景</th>
+              <th class="num">理论估算上限</th>
+              <th class="num">当前实测</th>
+              <th class="num">达成率</th>
+              <th>剩余物理瓶颈</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><b>绕开哪一层</b></td>
-              <td>绕开 Metal 3 <code>simdgroup_matrix</code>（11.3–13.9 TFLOPS），经 Metal 4.1 <code>MPP</code> 直驱 40 核每核神经加速器（63.65 TFLOPS BF16）</td>
-              <td>零链接 <code>libcuda.so.1</code> / <code>libcudart.so</code> / PTX JIT，直调 OpenRM/UVM <code>ioctl</code>、GPFIFO、QMD v5.0 与用户态 MMIO 门铃</td>
+              <td>贪婪解码 <code>C=1, W=1</code> (tok/s)</td>
+              <td class="num">33–37</td>
+              <td class="num">21.84</td>
+              <td class="num"><b>59%–66%</b></td>
+              <td>5.83 GB 权重读取、专家不均与 371 段集合通信</td>
             </tr>
             <tr>
-              <td><b>为何提速幅度不同</b></td>
-              <td>旧 Metal 未触及 M5 硬件张量加速器，Direct 解锁 <b>4.3×</b> 算力单元跃迁，BF16 与 128K 冷读暴涨 <b>2.1×–3.5×</b></td>
-              <td>CUDA 核原本就跑在 Blackwell 4-bit Tensor Core，Zero-CUDA 砍掉驱动与图提交税，常规提速 <b>1.10×–1.14×</b>、短步代码重构 <b>1.33×–1.52×</b></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3 class="section" id="ch3-vs">跨设备横评与架构优劣</h3>
-      <p>在 M5 Max 128G 与 RTX Spark N1X 128G 上跑完完全对齐的 80 请求套件（<code>paired_m5.py</code>、DFlash2、T=0，完整数据见 <a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">M5 Direct 报告</a> 与 <a href="https://github.com/doge-rgb/superfast-blackwell/blob/main/bench/results/m5_horizontal/BENCHMARK_VS_M5_MAX_128G.md" target="_blank" rel="noopener noreferrer">Blackwell 横评报告</a>）后，双端 <code>Direct</code> 直驱把两类平台的竞争推到了全新水位。</p>
-      <p>M5 Max 启用 <code>Direct</code> 后，满血 BF16 单流冲上 102–120 tok/s、127.5K 冷读从 159.7 s 压到 45.3 s（快 3.53×），8-bit 更是靠 614 GB/s 带宽在中英文单流与 C8/C16 中文上正面反超 N1X Zero-CUDA；而 Blackwell Zero-CUDA 靠原生 <code>mxf4nvf4</code> Tensor Core 与用户态 MMIO 门铃，在代码重构（中位 726.6 / 热跑 877.8 tok/s）、32–64 路高并发与 128K 冷读（37.6 s）上继续领跑。</p>
-
-      <figure>
-        <div class="fig-frame">
-          <img src="assets/fig7-mac-vs-blackwell.png" width="2220" height="1170" loading="lazy" alt="图 7：Apple Silicon vs NVIDIA Blackwell 双端 Direct 直驱与同题 80 请求实测" />
-          <span class="fig-zoom-hint">点击放大</span>
-        </div>
-        <figcaption>图 7：Apple Silicon vs NVIDIA Blackwell 双端 Direct 直驱与同题 80 请求实测</figcaption>
-      </figure>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>80 请求对齐项（T=0）</th>
-              <th>RTX Spark Zero-CUDA<br />（NVFP4）</th>
-              <th>RTX Spark CUDA*<br />（NVFP4）</th>
-              <th>M5 Max Direct<br />（MLX-8bit）</th>
-              <th>M5 Max Metal<br />（MLX-8bit）</th>
-              <th>Zero-CUDA vs M5 Direct</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>中文 <code>llm/C1</code> · E2E (tok/s)</td>
-              <td>145.10</td>
-              <td>160.23</td>
-              <td><b>182.95</b></td>
-              <td>133.70</td>
-              <td>M5 Direct 快 <b>1.26×</b></td>
+              <td>投机解码 <code>C=1, W=24</code> Decode (tok/s)</td>
+              <td class="num">75–110</td>
+              <td class="num">40.54</td>
+              <td class="num">37%–54%</td>
+              <td>验证开销与平均接受长度（当前 3.535 tok/步）</td>
             </tr>
             <tr>
-              <td>中文 <code>llm/C1</code> · TTFT (ms)</td>
-              <td>65.51</td>
-              <td>56.84</td>
-              <td><b>42.71</b></td>
-              <td>68.58</td>
-              <td>M5 Direct 快 <b>1.53×</b></td>
+              <td>高并发 <code>C=32</code> (tok/s)</td>
+              <td class="num">320–470</td>
+              <td class="num">153.00</td>
+              <td class="num">33%–48%</td>
+              <td>每槽树上限 2 节点，VRM 于 81.6 °C 限速</td>
             </tr>
             <tr>
-              <td>英文 <code>sf/C1</code> · E2E (tok/s)</td>
-              <td>109.22</td>
-              <td>113.82</td>
-              <td><b>140.39</b> <em>(独 155.77)</em></td>
-              <td>131.42</td>
-              <td>M5 Direct 快 <b>1.29×</b></td>
+              <td><code>32K</code> 冷预填 (tok/s)</td>
+              <td class="num">4000–6500</td>
+              <td class="num">861.7</td>
+              <td class="num">13%–22%</td>
+              <td>RS16 归约散射、路由下投影主机中转与 FFN 固定开销</td>
             </tr>
             <tr>
-              <td><code>Story</code> ×3 中位 · E2E (tok/s)</td>
-              <td>92.94</td>
-              <td>101.06</td>
-              <td><b>145.33</b></td>
-              <td>125.79</td>
-              <td>M5 Direct 快 <b>1.56×</b></td>
+              <td><code>1M</code> 冷预填 (tok/s)</td>
+              <td class="num">2800–4300</td>
+              <td class="num">652.6</td>
+              <td class="num">15%–23%</td>
+              <td>VRM 温控、DSA 打分与 &gt;65K MLA 所有者通信重叠</td>
             </tr>
             <tr>
-              <td><code>Code Rename</code> · 首次 E2E (tok/s)</td>
-              <td><b>622.05</b></td>
-              <td>582.41</td>
-              <td>572.28</td>
-              <td>248.63</td>
-              <td>Zero-CUDA 快 <b>1.09×</b></td>
-            </tr>
-            <tr>
-              <td><code>Code Rename</code> · 热跑 E2E (tok/s)</td>
-              <td><b>831.24</b></td>
-              <td>756.04</td>
-              <td>737.19</td>
-              <td>314.14</td>
-              <td>Zero-CUDA 快 <b>1.13×</b></td>
-            </tr>
-            <tr>
-              <td><code>Code Rename</code> · 中位纯解码 (tok/s)</td>
-              <td><b>838.92</b></td>
-              <td>757.08</td>
-              <td>748.49</td>
-              <td>318.54</td>
-              <td>Zero-CUDA 快 <b>1.12×</b></td>
-            </tr>
-            <tr>
-              <td>中文 <code>llm/C2</code> · 整批 E2E (中位 TTFT)</td>
-              <td>181.02 (35.0 ms)</td>
-              <td>208.70 (73.1 ms)</td>
-              <td><b>190.46 (25.1 ms)</b></td>
-              <td>175.35 (42.3 ms)</td>
-              <td>M5 Direct 快 <b>1.05×</b>（TTFT 1.40×）</td>
-            </tr>
-            <tr>
-              <td>中文 <code>llm/C4</code> · 整批 E2E (中位 TTFT)</td>
-              <td><b>261.67</b> (44.0 ms)</td>
-              <td>292.62 (71.1 ms)</td>
-              <td>235.56 (<b>27.3 ms</b>)</td>
-              <td>220.68 (42.7 ms)</td>
-              <td>Zero-CUDA 吞吐 <b>1.11×</b> / M5 TTFT <b>1.61×</b></td>
-            </tr>
-            <tr>
-              <td>中文 <code>llm/C8</code> · 整批 E2E (中位 TTFT)</td>
-              <td>253.31 (97.6 ms)</td>
-              <td>287.93 (79.6 ms)</td>
-              <td><b>278.11 (29.2 ms)</b></td>
-              <td>260.67 (75.6 ms)</td>
-              <td>M5 Direct 吞吐 <b>1.10×</b>（TTFT 3.35×）</td>
-            </tr>
-            <tr>
-              <td>中文 <code>llm/C16</code> 全冷 · E2E (中位 TTFT)</td>
-              <td>344.28 (<b>197.5 ms</b>)</td>
-              <td>431.66 (315.9 ms)</td>
-              <td><b>365.97</b> (411.0 ms)</td>
-              <td>342.85 (568.8 ms)</td>
-              <td>M5 吞吐 <b>1.06×</b> / Zero-CUDA TTFT <b>2.08×</b></td>
-            </tr>
-            <tr>
-              <td>混合 <code>sf/C8</code> · 整批 E2E (tok/s)</td>
-              <td>232.96</td>
-              <td>287.87</td>
-              <td><b>259.28</b></td>
-              <td>233.05</td>
-              <td>M5 Direct 快 <b>1.11×</b></td>
-            </tr>
-            <tr>
-              <td>混合 <code>sf/C16</code> 全冷 · E2E (中位 TTFT)</td>
-              <td><b>310.27 (414.4 ms)</b></td>
-              <td>394.39 (386.5 ms)</td>
-              <td>308.22 (433.5 ms)</td>
-              <td>303.04 (668.9 ms)</td>
-              <td>持平（Zero-CUDA 1.01×）</td>
-            </tr>
-            <tr>
-              <td><code>7.5K</code> 冷读 · TTFT (ms)</td>
-              <td><b>2122.3</b></td>
-              <td>1880.1</td>
-              <td>2787.5 <em>(独 1977.8)</em></td>
-              <td>5412.5</td>
-              <td>Zero-CUDA 快 <b>1.31×</b></td>
-            </tr>
-            <tr>
-              <td><code>29.3K</code> 冷读 · TTFT (ms)</td>
-              <td><b>7895.2</b></td>
-              <td>7188.7</td>
-              <td>11026.4 <em>(独 8694.1)</em></td>
-              <td>20980.2</td>
-              <td>Zero-CUDA 快 <b>1.40×</b></td>
-            </tr>
-            <tr>
-              <td><code>127.5K</code> 冷读 · TTFT (Prefill tok/s)</td>
-              <td><b>37.56 s (3395)</b></td>
-              <td>35.00 s (3643)</td>
-              <td>44.49 s (2866)</td>
-              <td>126.61 s (1007)</td>
-              <td>Zero-CUDA 快 <b>1.18×</b></td>
-            </tr>
-            <tr>
-              <td><code>29.3K</code> 同文档换问 · TTFT (ms)</td>
-              <td>50.39</td>
-              <td>48.47</td>
-              <td><b>47.34</b></td>
-              <td>164.14</td>
-              <td>M5 Direct 快 <b>1.06×</b></td>
-            </tr>
-            <tr>
-              <td><code>127.5K</code> 同文档换问 · TTFT (ms)</td>
-              <td>65.28</td>
-              <td>56.75</td>
-              <td><b>56.78</b></td>
-              <td>202.00</td>
-              <td>M5 Direct 快 <b>1.15×</b></td>
-            </tr>
-            <tr>
-              <td><code>127.5K</code> 原样重问 · TTFT (ms)</td>
-              <td>5.89</td>
-              <td>1.56</td>
-              <td><b>2.80</b></td>
-              <td>2.87</td>
-              <td>M5 Direct 快 <b>2.10×</b></td>
-            </tr>
-            <tr>
-              <td>冷启动至 <code>/health</code> 就绪 (s)</td>
-              <td>1.97</td>
-              <td>1.63</td>
-              <td><b>1.84</b></td>
-              <td>1.65</td>
-              <td>M5 Direct 快 <b>1.07×</b></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p><em>*注：上表 N1X 归档 CUDA（<code>8d73939</code>）跑在多槽 GDN 历史修复前的旧 <code>--spec 32</code> 参数下；同一二进制同参数公平 ABBA 对比（<code>round8-paired</code>）中，Zero-CUDA Direct 在单流、代码重构与 C16–C64 上全面领先 CUDA Graph 1.10×–1.52×。</em></p>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>设备路线</th>
-              <th>核心优势（擅长什么）</th>
-              <th>硬伤（不擅长什么）</th>
-              <th>最佳定位</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>Apple Silicon</b><br />M5 Max / M3 Ultra</td>
-              <td>高统一内存带宽（614 / 819 GB/s）、M5 Direct 直驱神经加速器令满血 BF16 单流破百且 128K 冷读与换问大幅追平、单机 512G 免跨机同步、静音便携</td>
-              <td>无原生 FP8/FP4 硬件 MMA（Q8 仍需反量化至 BF16 计算且用 BF16 KV）、笔记本长时间满载受散热包络制约、单机容量仍有上限</td>
-              <td>个人日常主力、高精度 BF16 单机、高单流响应与前缀复用 Agent</td>
-            </tr>
-            <tr>
-              <td><b>Blackwell Spark</b><br />RTX N1X / DGX Spark</td>
-              <td>原生 <code>mxf4/mxf8</code> Tensor Core、Zero-CUDA Direct 零驱动开销与 MMIO 门铃、64 槽 1M INT8 KV 仅占 57.3 GiB、代码重构与高并发强、DGX 标配双口 200GbE 可扩 4–16 机</td>
-              <td>单机带宽偏低（273 GB/s 档）、单台仅 120–128G、紧凑机身满载受 VRM 85.5 °C 约束</td>
-              <td>原生 MXFP4/MXFP8 模型、高并发/长文/代码重负载、4–16 机大集群</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <p>多机紧耦合 TP 务必选择带 200GbE ConnectX-7 的 DGX Spark：我在 <code>1laptop+1dgx</code> 中实测 Wi-Fi 7 下 TP=2 光通信就耗 1104 ms/token（上限 0.91 tok/s），且被测 GX10 固件关闭了 USB4（<code>_STA=0</code>）无法 USB-C 组网。（注：Apple 另提供 Thunderbolt RDMA 与 MLX 分布式方案，可针对小规模 Mac 集群单独评估。）</p>
-
-      <h3 class="section" id="ch3-buy">最终采购建议</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>跑什么模型</th>
-              <th>用什么精度（官方原生主线）</th>
-              <th>建议买几台什么设备</th>
-              <th>实测参考速度</th>
-              <th>一句话结论</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>Qwen4-35B-A3B</b></td>
-              <td>官方 BF16（<code>LL12</code> + 外置 PLE）</td>
-              <td><b>1× MacBook Pro M5 Max 128G</b></td>
-              <td>BF16 Direct C1 102–501 / C16 270</td>
-              <td>便携零损个人主力</td>
-            </tr>
-            <tr>
-              <td><b>NemoChonk-Nano-95B</b><br />Muse-30B</td>
-              <td>官方 MXFP8+MXFP4 / QAT NVFP4</td>
-              <td><b>1× RTX Spark N1X</b> 或 <b>1× DGX Spark</b></td>
-              <td>C1 20–32 / C8 121</td>
-              <td>桌面低比特全能单机</td>
-            </tr>
-            <tr>
-              <td><b>Qwen4-35B</b> / <b>GLM-5.3-Flash</b></td>
-              <td>官方 BF16 / 官方 FP8</td>
-              <td><b>1× Mac Studio M3 Ultra 512G</b></td>
-              <td>C1 115–969 / 64 槽 908</td>
-              <td>静音大内存单机旗舰</td>
-            </tr>
-            <tr>
-              <td><b>DeepSeek-V4.1-Flash</b><br />GLM-5.3-Flash</td>
-              <td>官方 FP8+FP4（盘读 Engram）</td>
-              <td><b>4× DGX Spark</b>（无交换机直连环）</td>
-              <td>C1 50–68 / 993K 通过</td>
-              <td>零交换机入门 1M 集群</td>
-            </tr>
-            <tr>
-              <td><b>NemoChonk-422B</b><br />GLM-5.3 753B / Ergo</td>
-              <td>官方 BF16+MXFP4 / FP8 / MXFP4</td>
-              <td><b>8× DGX Spark + 1× CRS804</b></td>
-              <td>C1 30–51 / 7.6M 池</td>
-              <td>单交换域黄金甜点集群</td>
-            </tr>
-            <tr>
-              <td><b>GLM-5.4</b> / <b>Kimi K3.1 Pro</b></td>
-              <td>官方 MXFP8 / 官方 MXFP4+BF16</td>
-              <td><b>16× DGX Spark + 2× CRS804 + 8 DAC</b></td>
-              <td>GLM 1.032M 全通；Kimi C32 118</td>
-              <td>万亿级桌面旗舰唯一解</td>
+              <td><code>32K</code> 换问 +80 tok (ms)</td>
+              <td class="num">180–250</td>
+              <td class="num">380.4</td>
+              <td class="num"><b>47%–66%</b></td>
+              <td>前缀恢复与后缀预填充</td>
             </tr>
           </tbody>
         </table>
@@ -1412,10 +1688,10 @@
 
       <figure>
         <div class="fig-frame">
-          <img src="assets/fig8-two-paradoxes.png" width="2220" height="780" loading="lazy" alt="图 8：本地算力演进背后的两重结构性张力" />
+          <img src="assets/fig8-two-paradoxes.png" width="2220" height="780" loading="lazy" alt="图 10：本地算力演进背后的两重结构性张力" />
           <span class="fig-zoom-hint">点击放大</span>
         </div>
-        <figcaption>图 8：本地算力演进背后的两重结构性张力</figcaption>
+        <figcaption>图 10：本地算力演进背后的两重结构性张力</figcaption>
       </figure>
 
       <div class="paradox-grid">
@@ -1439,15 +1715,15 @@
         </a>
         <a class="repo-card" href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">
           <div class="repo-title"><span>doge-rgb/superfast (M5 Direct &amp; Metal 分支)</span><span>↗</span></div>
-          <div class="repo-desc">M5 Max 128G Direct 神经加速器 + Metal 双后端、SFPACK02 外置 PLE 与 80 请求双端横评</div>
+          <div class="repo-desc">M5 Max 128G Direct-M5 (MPP 64.4 TFLOPS) + Metal 双后端与 Roofline 压榨图</div>
         </a>
         <a class="repo-card" href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">
           <div class="repo-title"><span>doge-rgb/superfast-blackwell</span><span>↗</span></div>
-          <div class="repo-desc">RTX Spark N1X Zero-CUDA Direct &amp; CUDA 双后端、vs Basalt 与 vs M5 Max 完整评测</div>
+          <div class="repo-desc">RTX Spark N1X Zero-CUDA Direct &amp; CUDA 双后端、Round 11 Roofline 与 M5 横评</div>
         </a>
         <a class="repo-card" href="https://github.com/doge-rgb/spark16-fast" target="_blank" rel="noopener noreferrer">
           <div class="repo-title"><span>doge-rgb/spark16-fast</span><span>↗</span></div>
-          <div class="repo-desc">16 节点 DGX Spark 裸金属 CUDA/RoCEv2 引擎与 Roofline 分析</div>
+          <div class="repo-desc">16 节点 DGX Spark Zero-CUDA Direct (6.28 MiB) 1M 实测与 4 面板 Roofline</div>
         </a>
         <a class="repo-card" href="https://github.com/doge-rgb/spark16" target="_blank" rel="noopener noreferrer">
           <div class="repo-title"><span>doge-rgb/spark16</span><span>↗</span></div>
@@ -1455,7 +1731,7 @@
         </a>
         <a class="repo-card" href="https://github.com/doge-rgb/spark16-inference" target="_blank" rel="noopener noreferrer">
           <div class="repo-title"><span>doge-rgb/spark16-inference</span><span>↗</span></div>
-          <div class="repo-desc">16 机双岛社区推理栈（SGLang 定制栈 + Verbs）脱敏代码与 1M 基准</div>
+          <div class="repo-desc">16 机双岛社区推理栈（SGLang 定制栈 + Verbs）代码与 1M 基准</div>
         </a>
       </div>
     </main>
@@ -1471,7 +1747,6 @@
     <a href="https://github.com/doge-rgb/spark16-inference" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-inference</a>
   </footer>
 
-  <!-- Lightbox Modal -->
   <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="图片放大预览">
     <button type="button" class="lightbox-close" id="lightbox-close" aria-label="关闭预览">&times;</button>
     <img id="lightbox-img" src="" alt="" />
@@ -1482,15 +1757,15 @@
     (function () {
       const tocItems = [
         { id: "ch1", label: "一、本地推理怎么买设备", sub: false },
-        { id: "ch2", label: "二、16 台 DGX Spark 集群实战", sub: false },
-        { id: "ch2-rack", label: "物理机架与双路供电", sub: true },
-        { id: "ch2-network", label: "双岛 200GbE 组网", sub: true },
-        { id: "ch2-community", label: "社区推理栈（SGLang / vLLM）", sub: true },
-        { id: "ch2-spark16-fast", label: "裸金属引擎 spark16-fast", sub: true },
-        { id: "ch3", label: "三、单机对决：Mac vs RTX Spark", sub: false },
-        { id: "ch3-engines", label: "superfast 与 superfast-blackwell", sub: true },
-        { id: "ch3-vs", label: "跨设备横评与架构优劣", sub: true },
-        { id: "ch3-buy", label: "最终采购建议", sub: true },
+        { id: "ch2", label: "二、硬件横评与屋顶线压榨", sub: false },
+        { id: "ch2-hw", label: "设备横评与 NVIDIA 刀法", sub: true },
+        { id: "ch2-mac-vs-spark", label: "纯 Mac vs RTX Spark 屋顶线", sub: true },
+        { id: "ch2-buy", label: "最终采购建议", sub: true },
+        { id: "ch3", label: "三、16 台 DGX Spark 集群实战", sub: false },
+        { id: "ch3-rack", label: "物理机架与双路供电", sub: true },
+        { id: "ch3-network", label: "双岛 200GbE 组网", sub: true },
+        { id: "ch3-community", label: "社区推理栈（SGLang / vLLM）", sub: true },
+        { id: "ch3-spark16-fast", label: "裸金属 spark16-fast 1M 实测", sub: true },
         { id: "ch4", label: "四、写在最后", sub: false },
         { id: "ch4-paradox1", label: "智能平权与人类安全的悖论", sub: true },
         { id: "ch4-paradox2", label: "AI 经济正在摆脱对大众的依赖", sub: true },
@@ -1516,7 +1791,6 @@
       populateToc(desktopToc);
       populateToc(mobileToc);
 
-      // Mobile TOC toggle
       const tocToggle = document.getElementById("toc-toggle");
       const mobileTocPanel = document.getElementById("mobile-toc");
       if (tocToggle && mobileTocPanel) {
@@ -1532,34 +1806,26 @@
         });
       }
 
-      // Reading progress & active TOC section
       const progressBar = document.getElementById("progress-bar");
       const desktopLinks = Array.from(desktopToc ? desktopToc.querySelectorAll("a") : []);
-      const sections = tocItems
-        .map((i) => document.getElementById(i.id))
-        .filter(Boolean);
+      const sections = tocItems.map((i) => document.getElementById(i.id)).filter(Boolean);
 
       function onScroll() {
         const docHeight = document.documentElement.scrollHeight - window.innerHeight;
         const pct = docHeight > 0 ? Math.min(100, Math.max(0, (window.scrollY / docHeight) * 100)) : 0;
         if (progressBar) progressBar.style.width = pct.toFixed(1) + "%";
-
         let activeId = sections[0]?.id || "";
         const offset = window.scrollY + 120;
         for (const sec of sections) {
           if (sec.offsetTop <= offset) activeId = sec.id;
         }
-        desktopLinks.forEach((a) => {
-          a.classList.toggle("active", a.dataset.target === activeId);
-        });
+        desktopLinks.forEach((a) => a.classList.toggle("active", a.dataset.target === activeId));
       }
       window.addEventListener("scroll", onScroll, { passive: true });
       onScroll();
 
-      // Theme toggle (default light for crisp diagram contrast)
       const themeBtn = document.getElementById("theme-toggle");
-      const savedTheme = localStorage.getItem("guide-theme");
-      if (savedTheme === "dark") {
+      if (localStorage.getItem("guide-theme") === "dark") {
         document.documentElement.setAttribute("data-theme", "dark");
         if (themeBtn) themeBtn.textContent = "浅色";
       }
@@ -1578,7 +1844,6 @@
         });
       }
 
-      // Lightbox
       const lightbox = document.getElementById("lightbox");
       const lightboxImg = document.getElementById("lightbox-img");
       const lightboxCaption = document.getElementById("lightbox-caption");
@@ -1591,7 +1856,6 @@
         lightbox.classList.add("open");
         document.body.style.overflow = "hidden";
       }
-
       function closeLightbox() {
         lightbox.classList.remove("open");
         document.body.style.overflow = "";
@@ -1608,7 +1872,6 @@
       lightbox.addEventListener("click", (e) => {
         if (e.target === lightbox || e.target === lightboxClose) closeLightbox();
       });
-
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && lightbox.classList.contains("open")) closeLightbox();
       });
