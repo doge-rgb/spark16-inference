@@ -952,7 +952,7 @@
         </table>
       </div>
 
-      <p>落到主流推理精度，<b><code>MLX-8bit (Q8_G64)</code> 与 <code>NVFP4</code> 的胜负规律非常清晰：小 <code>M</code> 拼「持续带宽 ÷ 有效位宽」（M5 领先 13.1%），大 <code>M</code> 与冷预填拼权重复用与原生低精度 MMA（Spark 反超，实测交点在 <code>M=8..10</code>）。</b></p>
+      <p>落到主流推理精度，<b><code>MLX-8bit</code> 与 <code>NVFP4</code> 的胜负规律非常清晰：小 <code>M</code> 拼「持续带宽 ÷ 有效位宽」（M5 领先 13.1%），大 <code>M</code> 与冷预填拼权重复用与原生低精度 MMA（Spark 反超，实测交点在 <code>M=8..10</code>）。</b></p>
 
       <div class="table-wrap">
         <table>
@@ -1037,8 +1037,8 @@
       <h3 class="section" id="ch2-mac-vs-spark">Mac vs RTX Spark：屋顶线极限与当前框架实现</h3>
       <p>单机实测基于两套自研直驱引擎：</p>
       <ul style="margin:0 0 1rem;padding-left:1.35rem;color:var(--text-secondary);font-size:0.96rem;">
-        <li style="margin-bottom:0.35rem;"><b>M5 Max</b> 跑 <a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">superfast（Direct-M5）</a>（Metal 4.1 <code>MPP</code> 直驱）：对比苹果端目前最快的开源框架 <b>oMLX 0.8.5</b>（Full BF16），综合领先 <b>5.77×</b>（8-bit 单流均 <b>8.57×</b> / 最高 <b>14.72×</b>；同无损 BF16 综合领先 <b>4.18×</b>）。</li>
-        <li><b>RTX Spark</b> 跑 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell（Zero-CUDA Direct）</a>（零 CUDA 驱动）：对比 Blackwell 上目前最快的开源框架 <b>Basalt 0.10.0</b> 单流综合领先 <b>1.73×</b>、并发均 <b>1.86×</b>（<code>C=64</code> 达 <b>2.48×</b>），并较同机 <b>CUDA Graph</b> 全面领先 <b>1.16×–1.19×</b>（137/137 逐字节一致）。</li>
+        <li style="margin-bottom:0.35rem;"><b>M5 Max</b> 跑 <a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">superfast（Direct-M5）</a>（Metal 4.1 <code>MPP</code> 直驱）：对比苹果端目前最快的开源框架 <a href="https://github.com/jundot/omlx" target="_blank" rel="noopener noreferrer"><b>oMLX</b></a> <b>0.8.5</b>，综合领先 <b>5.77×</b>（8-bit 单流均 <b>8.57×</b> / 最高 <b>14.72×</b>；同无损 BF16 综合领先 <b>4.18×</b>）。</li>
+        <li><b>RTX Spark</b> 跑 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell（Zero-CUDA Direct）</a>（零 CUDA 驱动）：对比 Blackwell 上目前最快的单机开源推理框架 <a href="https://github.com/jesdga95/basalt" target="_blank" rel="noopener noreferrer"><b>Basalt</b></a> <b>0.10.0</b> 单流综合领先 <b>1.73×</b>、并发均 <b>1.86×</b>（<code>C=64</code> 达 <b>2.48×</b>），并较同机 <b>CUDA Graph</b> 全面领先 <b>1.16×–1.19×</b>。</li>
       </ul>
 
       <figure>
@@ -1141,8 +1141,8 @@
             <tr>
               <th>80 请求对齐项（T=0）</th>
               <th class="num">RTX Spark<br />Zero-CUDA</th>
-              <th class="num">M5 Max<br />Direct (Q8)</th>
-              <th class="num">M5 Max<br />Metal (Q8)</th>
+              <th class="num">M5 Max<br />Direct</th>
+              <th class="num">M5 Max<br />Metal</th>
               <th>Zero-CUDA vs M5 Direct</th>
             </tr>
           </thead>
