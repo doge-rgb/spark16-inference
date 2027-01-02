@@ -741,12 +741,11 @@
         </table>
       </div>
 
-      <!-- 第二章：硬件横评 + Mac vs RTX Spark 屋顶线压榨 -->
-      <h2 class="chapter" id="ch2">二、硬件横评：芯片取舍与单机屋顶线压榨</h2>
+      <!-- 第二章 -->
+      <h2 class="chapter" id="ch2">二、硬件横评</h2>
 
-      <h3 class="section" id="ch2-hw">设备横评：NVIDIA 的刀法、Apple 路线与 GB200/GB300</h3>
+      <h3 class="section" id="ch2-hw">NVIDIA vs Apple</h3>
       <p>芯片设计本质是在容量、带宽、Tensor 算力、高速互联与成本之间做取舍，桌面级不存在无短板的全能卡。</p>
-      <p>Jetson AGX Thor（<code>sm_110a</code>，带 <code>tcgen05</code>+TMEM）在 FP4、FP8、BF16 稠密 Tensor 算力上均为 DGX Spark（<code>sm_121a</code>）的 2.07×；DGX Spark 的优势在 FP32 SIMT（3.72×）、CUDA 核数（2.40×）与板载 ConnectX-7 200GbE RoCEv2。</p>
 
       <figure>
         <div class="fig-frame">
@@ -1003,6 +1002,27 @@
               <td class="num"><b>1.13×</b> / 0.79×</td>
             </tr>
             <tr>
+              <td>权重重建相对误差 RMSE</td>
+              <td class="num"><b>0.53%–0.86%</b></td>
+              <td class="num"><b>0.00%</b></td>
+              <td class="num">9.19%–9.48%</td>
+              <td class="num">误差低 <b>11×–17×</b> / 0</td>
+            </tr>
+            <tr>
+              <td>权重量化信噪比 SQNR（dB）</td>
+              <td class="num"><b>41.3–45.4</b></td>
+              <td class="num"><b>∞</b></td>
+              <td class="num">20.5–20.7</td>
+              <td class="num"><b>+20.8 ~ +24.7 dB</b></td>
+            </tr>
+            <tr>
+              <td>80 题输出更贴近无损 BF16 母本题数</td>
+              <td class="num"><b>53 / 80</b></td>
+              <td class="num"><b>80 / 80</b></td>
+              <td class="num">25 / 80</td>
+              <td class="num"><b>2.12×</b></td>
+            </tr>
+            <tr>
               <td>硬件低精度 MMA 路径</td>
               <td class="num">软件解包 → BF16 MPP</td>
               <td class="num">LL12 无损 → BF16 MPP</td>
@@ -1013,9 +1033,13 @@
         </table>
       </div>
 
-      <!-- 2.2 纯 Mac vs RTX Spark -->
-      <h3 class="section" id="ch2-mac-vs-spark">纯 Mac vs RTX Spark：屋顶线极限与当前压榨度</h3>
-      <p>单机实测基于两套自研直驱引擎：M5 Max 跑 <a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">superfast（Direct-M5）</a>（Metal 4.1 <code>MPP</code> 直驱 64.41 TFLOPS 神经加速器），RTX Spark 跑 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell（Zero-CUDA Direct）</a>（零 CUDA 驱动，OpenRM/UVM + 用户态 MMIO 门铃）。</p>
+      <!-- 2.2 Mac vs RTX Spark -->
+      <h3 class="section" id="ch2-mac-vs-spark">Mac vs RTX Spark：屋顶线极限与当前框架实现</h3>
+      <p>单机实测基于两套自研直驱引擎：</p>
+      <ul style="margin:0 0 1rem;padding-left:1.35rem;color:var(--text-secondary);font-size:0.96rem;">
+        <li style="margin-bottom:0.35rem;"><b>M5 Max</b> 跑 <a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">superfast（Direct-M5）</a>（Metal 4.1 <code>MPP</code> 直驱）：对比苹果端目前最快的开源框架 <b>oMLX 0.8.5</b>（Full BF16），综合领先 <b>5.77×</b>（8-bit 单流均 <b>8.57×</b> / 最高 <b>14.72×</b>；同无损 BF16 综合领先 <b>4.18×</b>）。</li>
+        <li><b>RTX Spark</b> 跑 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell（Zero-CUDA Direct）</a>（零 CUDA 驱动）：对比 Blackwell 上目前最快的开源框架 <b>Basalt 0.10.0</b> 单流综合领先 <b>1.73×</b>、并发均 <b>1.86×</b>（<code>C=64</code> 达 <b>2.48×</b>），并较同机 <b>CUDA Graph</b> 全面领先 <b>1.16×–1.19×</b>（137/137 逐字节一致）。</li>
+      </ul>
 
       <figure>
         <div class="fig-frame">
@@ -1109,7 +1133,7 @@
         </table>
       </div>
 
-      <p>以下为 80 题同口径（<code>paired_m5.py</code>、<code>T=0</code>）4 后端纯数字直出对比，基于 <code>superfast</code>（<code>515ec6e</code>）与 <code>superfast-blackwell</code>（<code>f323607</code>）最新实测：</p>
+      <p>以下为 80 题同口径（<code>paired_m5.py</code>、<code>T=0</code>）跨设备纯数字对比，基于 <code>superfast</code>（<code>82e89f8</code>）与 <code>superfast-blackwell</code>（<code>f323607</code>）最新正式版：</p>
 
       <div class="table-wrap">
         <table>
@@ -1117,7 +1141,6 @@
             <tr>
               <th>80 请求对齐项（T=0）</th>
               <th class="num">RTX Spark<br />Zero-CUDA</th>
-              <th class="num">RTX Spark<br />CUDA</th>
               <th class="num">M5 Max<br />Direct (Q8)</th>
               <th class="num">M5 Max<br />Metal (Q8)</th>
               <th>Zero-CUDA vs M5 Direct</th>
@@ -1127,7 +1150,6 @@
             <tr>
               <td>中文 <code>llm/C1</code> · E2E (tok/s)</td>
               <td class="num">159.31</td>
-              <td class="num">160.23</td>
               <td class="num"><b>180.98</b></td>
               <td class="num">133.70</td>
               <td>M5 Direct <b>1.14×</b></td>
@@ -1135,7 +1157,6 @@
             <tr>
               <td>中文 <code>llm/C1</code> · TTFT (ms)</td>
               <td class="num">63.95</td>
-              <td class="num">56.84</td>
               <td class="num"><b>43.14</b></td>
               <td class="num">68.58</td>
               <td>M5 Direct <b>1.48×</b></td>
@@ -1143,7 +1164,6 @@
             <tr>
               <td>英文 <code>sf/C1</code> · E2E (tok/s)</td>
               <td class="num">115.84</td>
-              <td class="num">113.82</td>
               <td class="num"><b>133.94</b></td>
               <td class="num">131.42</td>
               <td>M5 Direct <b>1.16×</b></td>
@@ -1151,7 +1171,6 @@
             <tr>
               <td>英文 <code>sf/C1</code> · TTFT (ms)</td>
               <td class="num">74.16</td>
-              <td class="num">66.25</td>
               <td class="num"><b>60.35</b></td>
               <td class="num">101.00</td>
               <td>M5 Direct <b>1.23×</b></td>
@@ -1159,7 +1178,6 @@
             <tr>
               <td><code>Story</code> ×3 中位 · E2E (tok/s)</td>
               <td class="num">101.80</td>
-              <td class="num">101.06</td>
               <td class="num"><b>148.00</b></td>
               <td class="num">125.79</td>
               <td>M5 Direct <b>1.45×</b></td>
@@ -1167,7 +1185,6 @@
             <tr>
               <td><code>Code Rename</code> · 首次 E2E (tok/s)</td>
               <td class="num"><b>631.79</b></td>
-              <td class="num">582.41</td>
               <td class="num">545.10</td>
               <td class="num">248.63</td>
               <td>Zero-CUDA <b>1.16×</b></td>
@@ -1175,7 +1192,6 @@
             <tr>
               <td><code>Code Rename</code> · 热跑 E2E (tok/s)</td>
               <td class="num"><b>839.69</b></td>
-              <td class="num">756.04</td>
               <td class="num">724.74</td>
               <td class="num">314.14</td>
               <td>Zero-CUDA <b>1.16×</b></td>
@@ -1183,7 +1199,6 @@
             <tr>
               <td>中文 <code>llm/C2</code> · E2E (tok/s)</td>
               <td class="num"><b>193.53</b></td>
-              <td class="num">208.70</td>
               <td class="num">190.62</td>
               <td class="num">175.35</td>
               <td>Zero-CUDA 1.02×</td>
@@ -1191,7 +1206,6 @@
             <tr>
               <td>中文 <code>llm/C2</code> · 中位 TTFT (ms)</td>
               <td class="num">36.16</td>
-              <td class="num">73.08</td>
               <td class="num"><b>25.80</b></td>
               <td class="num">42.26</td>
               <td>M5 Direct <b>1.40×</b></td>
@@ -1199,7 +1213,6 @@
             <tr>
               <td>中文 <code>llm/C4</code> · E2E (tok/s)</td>
               <td class="num"><b>284.92</b></td>
-              <td class="num">292.62</td>
               <td class="num">232.90</td>
               <td class="num">220.68</td>
               <td>Zero-CUDA <b>1.22×</b></td>
@@ -1207,7 +1220,6 @@
             <tr>
               <td>中文 <code>llm/C8</code> · E2E (tok/s)</td>
               <td class="num">269.23</td>
-              <td class="num">287.93</td>
               <td class="num"><b>270.63</b></td>
               <td class="num">260.67</td>
               <td>M5 Direct 1.01×</td>
@@ -1215,7 +1227,6 @@
             <tr>
               <td>中文 <code>llm/C8</code> · 中位 TTFT (ms)</td>
               <td class="num">83.24</td>
-              <td class="num">79.55</td>
               <td class="num"><b>57.05</b></td>
               <td class="num">75.62</td>
               <td>M5 Direct <b>1.46×</b></td>
@@ -1223,7 +1234,6 @@
             <tr>
               <td>中文 <code>llm/C16</code> 全冷 · E2E (tok/s)</td>
               <td class="num">366.13</td>
-              <td class="num">431.66</td>
               <td class="num"><b>378.81</b></td>
               <td class="num">342.85</td>
               <td>M5 Direct 1.03×</td>
@@ -1231,7 +1241,6 @@
             <tr>
               <td>中文 <code>llm/C16</code> · 中位 TTFT (ms)</td>
               <td class="num"><b>191.20</b></td>
-              <td class="num">315.88</td>
               <td class="num">433.85</td>
               <td class="num">568.83</td>
               <td>Zero-CUDA <b>2.27×</b></td>
@@ -1239,7 +1248,6 @@
             <tr>
               <td>混合 <code>sf/C8</code> · E2E (tok/s)</td>
               <td class="num">246.82</td>
-              <td class="num">287.87</td>
               <td class="num"><b>257.35</b></td>
               <td class="num">233.05</td>
               <td>M5 Direct 1.04×</td>
@@ -1247,7 +1255,6 @@
             <tr>
               <td>混合 <code>sf/C16</code> 全冷 · E2E (tok/s)</td>
               <td class="num"><b>328.75</b></td>
-              <td class="num">394.39</td>
               <td class="num">323.75</td>
               <td class="num">303.04</td>
               <td>Zero-CUDA 1.02×</td>
@@ -1255,7 +1262,6 @@
             <tr>
               <td><code>7.5K</code> 冷读 · TTFT (ms)</td>
               <td class="num"><b>2085.81</b></td>
-              <td class="num">1880.05</td>
               <td class="num">2830.94</td>
               <td class="num">5412.49</td>
               <td>Zero-CUDA <b>1.36×</b></td>
@@ -1263,7 +1269,6 @@
             <tr>
               <td><code>29.3K</code> 冷读 · TTFT (ms)</td>
               <td class="num"><b>7775.29</b></td>
-              <td class="num">7188.70</td>
               <td class="num">10611.76</td>
               <td class="num">20980.17</td>
               <td>Zero-CUDA <b>1.36×</b></td>
@@ -1271,7 +1276,6 @@
             <tr>
               <td><code>127.5K</code> 冷读 · TTFT (s)</td>
               <td class="num"><b>37.61</b></td>
-              <td class="num">35.00</td>
               <td class="num">44.54</td>
               <td class="num">126.61</td>
               <td>Zero-CUDA <b>1.18×</b></td>
@@ -1279,7 +1283,6 @@
             <tr>
               <td><code>29.3K</code> 换问 <code>change_1</code> · TTFT (ms)</td>
               <td class="num">52.09</td>
-              <td class="num">45.27</td>
               <td class="num"><b>47.96</b></td>
               <td class="num">171.19</td>
               <td>M5 Direct <b>1.09×</b></td>
@@ -1287,7 +1290,6 @@
             <tr>
               <td><code>127.5K</code> 同文档换问 · TTFT (ms)</td>
               <td class="num">65.94</td>
-              <td class="num">56.75</td>
               <td class="num"><b>58.42</b></td>
               <td class="num">202.00</td>
               <td>M5 Direct <b>1.13×</b></td>
@@ -1295,7 +1297,6 @@
             <tr>
               <td><code>127.5K</code> 原样重问 · TTFT (ms)</td>
               <td class="num">5.74</td>
-              <td class="num">1.56</td>
               <td class="num"><b>2.82</b></td>
               <td class="num">2.87</td>
               <td>M5 Direct <b>2.04×</b></td>
@@ -1303,7 +1304,6 @@
             <tr>
               <td>冷启动至 <code>/health</code> (s)</td>
               <td class="num"><b>1.88</b></td>
-              <td class="num">1.63</td>
               <td class="num">2.00</td>
               <td class="num">1.65</td>
               <td>Zero-CUDA 1.06×</td>
@@ -1730,9 +1730,9 @@
     (function () {
       const tocItems = [
         { id: "ch1", label: "一、本地推理怎么买设备", sub: false },
-        { id: "ch2", label: "二、硬件横评与屋顶线压榨", sub: false },
-        { id: "ch2-hw", label: "设备横评与 NVIDIA 刀法", sub: true },
-        { id: "ch2-mac-vs-spark", label: "纯 Mac vs RTX Spark 屋顶线", sub: true },
+        { id: "ch2", label: "二、硬件横评", sub: false },
+        { id: "ch2-hw", label: "NVIDIA vs Apple", sub: true },
+        { id: "ch2-mac-vs-spark", label: "Mac vs RTX Spark 屋顶线", sub: true },
         { id: "ch2-buy", label: "最终采购建议", sub: true },
         { id: "ch3", label: "三、16 台 DGX Spark 集群实战", sub: false },
         { id: "ch3-rack", label: "物理机架与双路供电", sub: true },
