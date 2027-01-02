@@ -1133,7 +1133,7 @@
         </table>
       </div>
 
-      <p>以下为 80 题同口径（<code>paired_m5.py</code>、<code>T=0</code>）跨设备纯数字对比，基于 <code>superfast</code>（<code>82e89f8</code>）与 <code>superfast-blackwell</code>（<code>f323607</code>）最新正式版：</p>
+      <p>以下为 80 题同口径（<code>paired_m5.py</code>、<code>T=0</code>）跨设备实测对比（<code>superfast</code> <code>82e89f8</code> vs <code>superfast-blackwell</code> <code>f323607</code>）：</p>
 
       <div class="table-wrap">
         <table>
@@ -1487,7 +1487,7 @@
       <h3 class="section" id="ch3-spark16-fast">裸金属引擎 spark16-fast：Zero-CUDA Direct 与 1M 全通</h3>
       <p>为彻底甩掉 SGLang 的 18 GiB 镜像、Python/拆图税与 VRM 过热停机，我让 AI 从零编写了 <b>Zero-CUDA Direct-Blackwell</b> 裸金属引擎 <a href="https://github.com/doge-rgb/spark16-fast" target="_blank" rel="noopener noreferrer">doge-rgb/spark16-fast</a>（<code>libs16_fast.so</code> 仅 <b>6.28 MiB</b>，打包 337 个零溢出 <code>sm_121a</code> 内核，运行期零 <code>libcuda</code>/<code>libcudart</code>/Python/NCCL）。</p>
       <p>引擎经 OpenRM/UVM <code>ioctl</code>、4096 槽 <code>GPFIFO</code> 与用户态 MMIO 门铃推进 371 段 RoCEv2 通信，启动期在线将权重重排为 <code>EP=2 / MoE-TP=8</code> 并配合 <code>DSpark W=24</code> 树验证与 <code>--dense-mxfp8</code>。</p>
-      <p>最新实测已完成 <b>1031168 token（1M）冷热三针检索全通</b>：冷读 26.34 min（652.6 tok/s，VRM 峰值仅 77.7 °C），换问复用 99.992% 输入仅耗时 <b>530.9 ms</b>（提速 <b>2976.2×</b>），单流、并发与长文全面反超 SGLang：</p>
+      <p><b>1M（1031168 token）</b>冷热三针检索全通：冷读 26.34 min（652.6 tok/s，VRM 峰值 77.7 °C），换问复用 99.992% 输入耗时 <b>530.9 ms</b>（提速 <b>2976.2×</b>），单流、并发与长文全面领先 SGLang：</p>
 
       <figure>
         <div class="fig-frame">
