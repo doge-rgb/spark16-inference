@@ -231,13 +231,6 @@
       font-size: 0.98rem;
     }
 
-    p.note {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      margin-top: -0.8rem;
-      margin-bottom: 1.4rem;
-    }
-
     a {
       color: var(--accent);
       text-decoration: underline;
@@ -752,15 +745,15 @@
       <h2 class="chapter" id="ch2">二、硬件横评：芯片取舍与单机屋顶线压榨</h2>
 
       <h3 class="section" id="ch2-hw">设备横评：NVIDIA 的刀法、Apple 路线与 GB200/GB300</h3>
-      <p>芯片设计本质是在<b>容量、带宽、Tensor 算力、高速互联、功耗成本</b>五维帕累托前沿上做取舍，桌面级不存在无短板的全能卡。</p>
-      <p>先纠偏一个常见误解：<b>Jetson AGX Thor（<code>sm_110a</code>，带数据中心血统 <code>tcgen05</code>+TMEM）在 FP4、FP8、BF16 稠密 Tensor 算力上全部领先 DGX Spark（<code>sm_121a</code>，无 <code>tcgen05</code>）约 2.07×</b>，Spark 真正领先的是 FP32 SIMT（3.72×）、CUDA 核数（2.40×）与板载 ConnectX-7 200GbE RoCEv2 集群能力。</p>
+      <p>芯片设计本质是在容量、带宽、Tensor 算力、高速互联与成本之间做取舍，桌面级不存在无短板的全能卡。</p>
+      <p>Jetson AGX Thor（<code>sm_110a</code>，带 <code>tcgen05</code>+TMEM）在 FP4、FP8、BF16 稠密 Tensor 算力上均为 DGX Spark（<code>sm_121a</code>）的 2.07×；DGX Spark 的优势在 FP32 SIMT（3.72×）、CUDA 核数（2.40×）与板载 ConnectX-7 200GbE RoCEv2。</p>
 
       <figure>
         <div class="fig-frame">
-          <img src="assets/fig2-hardware-tradeoff.png" width="2220" height="1230" loading="lazy" alt="图 2：推理硬件五维取舍：NVIDIA 桌面刀法、Apple 带宽路线与 GB200/GB300 演进" />
+          <img src="assets/fig2-hardware-tradeoff.png" width="2220" height="1050" loading="lazy" alt="图 2：推理硬件五维取舍、DGX Spark vs AGX Thor 对照与 GB200→GB300 演进" />
           <span class="fig-zoom-hint">点击放大</span>
         </div>
-        <figcaption>图 2：七款硬件五维取舍矩阵、Spark vs Thor 架构纠偏与 GB200→GB300 晶体管取舍</figcaption>
+        <figcaption>图 2：六款桌面/边缘硬件取舍、DGX Spark vs AGX Thor 算力对照与 GB200→GB300 单 GPU 演进</figcaption>
       </figure>
 
       <div class="table-wrap">
@@ -770,10 +763,10 @@
               <th>平台（架构 / 核数）</th>
               <th class="num">内存 GB</th>
               <th class="num">带宽 GB/s</th>
-              <th class="num">Dense FP4</th>
-              <th class="num">Dense FP8</th>
-              <th class="num">Dense BF16</th>
-              <th class="num">FP32 SIMT</th>
+              <th class="num">Dense FP4 (T)</th>
+              <th class="num">Dense FP8 (T)</th>
+              <th class="num">Dense BF16 (T)</th>
+              <th class="num">FP32 (T)</th>
               <th>高速互联</th>
               <th class="num">功耗 / 美价</th>
             </tr>
@@ -782,10 +775,10 @@
             <tr>
               <td><b>M5 Max</b>（Apple10 · 40 核）</td>
               <td class="num">128</td>
-              <td class="num"><b>614</b> <em>(实 534)</em></td>
+              <td class="num"><b>614</b></td>
               <td class="num">—</td>
               <td class="num">—</td>
-              <td class="num"><b>64.41*</b></td>
+              <td class="num"><b>64.41</b></td>
               <td class="num">—</td>
               <td>TB5</td>
               <td class="num">笔记本</td>
@@ -796,7 +789,7 @@
               <td class="num"><b>819</b></td>
               <td class="num">—</td>
               <td class="num">—</td>
-              <td class="num">未公布</td>
+              <td class="num">—</td>
               <td class="num">—</td>
               <td>TB5</td>
               <td class="num">桌面静音</td>
@@ -804,10 +797,10 @@
             <tr>
               <td><b>DGX Spark</b>（<code>sm_121a</code> · 48 SM）</td>
               <td class="num">128</td>
-              <td class="num">273 <em>(实 250)</em></td>
-              <td class="num">≈500 (1000)</td>
-              <td class="num">≈250 (500)</td>
-              <td class="num">≈125 (250)</td>
+              <td class="num">273</td>
+              <td class="num">≈500</td>
+              <td class="num">≈250</td>
+              <td class="num">≈125</td>
               <td class="num">≈30.0</td>
               <td><b>CX-7 200G RoCE</b></td>
               <td class="num">140W / $6950</td>
@@ -816,9 +809,9 @@
               <td><b>AGX Thor MAXN</b>（<code>sm_110a</code> · 20 SM）</td>
               <td class="num">128</td>
               <td class="num">273</td>
-              <td class="num"><b>1035</b> (2070)</td>
-              <td class="num"><b>517</b> (1035)</td>
-              <td class="num">≈258.5 (517)</td>
+              <td class="num"><b>1035</b></td>
+              <td class="num"><b>517</b></td>
+              <td class="num">≈258.5</td>
               <td class="num">8.06</td>
               <td>4×25G（无 RoCE）</td>
               <td class="num">130W / $5499</td>
@@ -827,9 +820,9 @@
               <td><b>AGX Thor 120W</b>（默认档）</td>
               <td class="num">128</td>
               <td class="num">273</td>
-              <td class="num">910 (1820)</td>
-              <td class="num">455 (910)</td>
-              <td class="num">≈227.5 (455)</td>
+              <td class="num">910</td>
+              <td class="num">455</td>
+              <td class="num">≈227.5</td>
               <td class="num">7.10</td>
               <td>4×25G（无 RoCE）</td>
               <td class="num">120W / $5499</td>
@@ -838,9 +831,9 @@
               <td><b>RTX PRO 6000</b>（<code>sm_120a</code> · 188 SM）</td>
               <td class="num">96</td>
               <td class="num"><b>1792</b></td>
-              <td class="num"><b>2015</b> (4030)</td>
-              <td class="num"><b>1008</b> (2015)</td>
-              <td class="num"><b>504</b> (1008)</td>
+              <td class="num"><b>2015</b></td>
+              <td class="num"><b>1008</b></td>
+              <td class="num"><b>504</b></td>
               <td class="num"><b>126.0</b></td>
               <td>PCIe 5 ×16（无 NVL）</td>
               <td class="num">600W</td>
@@ -849,9 +842,9 @@
               <td><b>RTX PRO 6000 Max-Q</b></td>
               <td class="num">96</td>
               <td class="num"><b>1792</b></td>
-              <td class="num">1756 (3511)</td>
-              <td class="num">878 (1756)</td>
-              <td class="num">439 (878)</td>
+              <td class="num">1756</td>
+              <td class="num">878</td>
+              <td class="num">439</td>
               <td class="num">109.7</td>
               <td>PCIe 5 ×16（无 NVL）</td>
               <td class="num">300W</td>
@@ -860,9 +853,9 @@
               <td><b>IGX Thor T7000</b>（iGPU+Max-Q）</td>
               <td class="num">128+96</td>
               <td class="num">273+1792</td>
-              <td class="num">≈2791 (5581)</td>
-              <td class="num">≈1395 (2791)</td>
-              <td class="num">≈697 (1395)</td>
+              <td class="num">≈2791</td>
+              <td class="num">≈1395</td>
+              <td class="num">≈697</td>
               <td class="num">≈118</td>
               <td>CX-7 2×200G / 双池</td>
               <td class="num">850W / $18000</td>
@@ -871,9 +864,9 @@
               <td><b>GB200 单 GPU</b>（<code>sm_100a</code>）</td>
               <td class="num">186</td>
               <td class="num"><b>8000</b></td>
-              <td class="num">10000 (20000)</td>
-              <td class="num">5000 (10000)</td>
-              <td class="num">2500 (5000)</td>
+              <td class="num">10000</td>
+              <td class="num">5000</td>
+              <td class="num">2500</td>
               <td class="num">80.0</td>
               <td>NVLink 5 · 1.8 TB/s</td>
               <td class="num">1200W 液冷</td>
@@ -882,9 +875,9 @@
               <td><b>GB200 双 GPU Superchip</b></td>
               <td class="num">372</td>
               <td class="num"><b>16000</b></td>
-              <td class="num">20000 (40000)</td>
-              <td class="num">10000 (20000)</td>
-              <td class="num">5000 (10000)</td>
+              <td class="num">20000</td>
+              <td class="num">10000</td>
+              <td class="num">5000</td>
               <td class="num">160.0</td>
               <td>NVLink 5 · 3.6 TB/s</td>
               <td class="num">液冷机柜</td>
@@ -893,9 +886,9 @@
               <td><b>GB300 单 GPU</b>（<code>sm_103a</code> Ultra）</td>
               <td class="num"><b>279</b></td>
               <td class="num"><b>8000</b></td>
-              <td class="num"><b>15000</b> (20000)</td>
-              <td class="num">5000 (10000)</td>
-              <td class="num">2500 (5000)</td>
+              <td class="num"><b>15000</b></td>
+              <td class="num">5000</td>
+              <td class="num">2500</td>
               <td class="num">80.0</td>
               <td>NVLink 5 · 1.8 TB/s</td>
               <td class="num">1400W 液冷</td>
@@ -904,9 +897,9 @@
               <td><b>GB300 双 GPU Superchip</b></td>
               <td class="num"><b>558</b></td>
               <td class="num"><b>16000</b></td>
-              <td class="num"><b>30000</b> (40000)</td>
-              <td class="num">10000 (20000)</td>
-              <td class="num">5000 (10000)</td>
+              <td class="num"><b>30000</b></td>
+              <td class="num">10000</td>
+              <td class="num">5000</td>
               <td class="num">160.0</td>
               <td>NVLink 5 · 3.6 TB/s</td>
               <td class="num">液冷机柜</td>
@@ -914,7 +907,6 @@
           </tbody>
         </table>
       </div>
-      <p class="note">算力单位统一为 TFLOPS：主值为 Dense 稠密算力，括号内为结构化 2:4 Sparse（NVFP4 为 4:8 成对稀疏）；* 为实测值。M5 Max 官方带宽 614 GB/s（实测持续 533.96 GB/s，达 86.96%）；GB200/GB300 内存为 NVL72 可用口径（芯片上限 192/288 GB）。</p>
 
       <div class="table-wrap">
         <table>
@@ -1023,36 +1015,18 @@
 
       <!-- 2.2 纯 Mac vs RTX Spark -->
       <h3 class="section" id="ch2-mac-vs-spark">纯 Mac vs RTX Spark：屋顶线极限与当前压榨度</h3>
-      <p>为了摸清两块芯片的真实物理极限，我在 M5 Max 上写了 <a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">superfast（Direct-M5）</a>，绕开 Metal 3 SIMT，经 Metal 4.1 <code>MPP</code> 直驱 64.41 TFLOPS BF16 神经加速器。</p>
-      <p>在 RTX Spark 上则写了 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell（Zero-CUDA Direct）</a>，零 <code>libcuda</code>/<code>libcudart</code>，直调 OpenRM/UVM + QMD v5.0 + 用户态 MMIO 门铃。</p>
-      <p>下面三张屋顶线折线图直接给出两台机器跑 <code>Qwen4-35B-A3B</code>（1M + DFlash2）时的物理极限与当前压榨度：</p>
+      <p>单机实测基于两套自研直驱引擎：M5 Max 跑 <a href="https://github.com/doge-rgb/superfast/tree/feat/m5-max-direct-2x" target="_blank" rel="noopener noreferrer">superfast（Direct-M5）</a>（Metal 4.1 <code>MPP</code> 直驱 64.41 TFLOPS 神经加速器），RTX Spark 跑 <a href="https://github.com/doge-rgb/superfast-blackwell" target="_blank" rel="noopener noreferrer">superfast-blackwell（Zero-CUDA Direct）</a>（零 CUDA 驱动，OpenRM/UVM + 用户态 MMIO 门铃）。</p>
 
       <figure>
         <div class="fig-frame">
-          <img src="assets/fig3-roofline-squeeze.png" width="1920" height="810" loading="lazy" alt="图 3：M5 Max 与 RTX Spark GB10B 硬件物理极限压榨度总览" />
+          <img src="assets/fig3-roofline-mac-vs-spark.png" width="2220" height="1170" loading="lazy" alt="图 3：Qwen4-35B-A3B 单机屋顶线与实测工作点（M5 Max MLX-8bit vs RTX Spark NVFP4）" />
           <span class="fig-zoom-hint">点击放大</span>
         </div>
-        <figcaption>图 3：硬件物理极限压榨度总览（0% → 100% 各自持续带宽 / 算力屋顶）</figcaption>
+        <figcaption>图 3：Qwen4-35B-A3B 单机屋顶线与实测工作点（M5 Max MLX-8bit vs RTX Spark NVFP4）</figcaption>
       </figure>
 
-      <figure>
-        <div class="fig-frame">
-          <img src="assets/fig4-roofline-q8-vs-nvfp4.png" width="1920" height="810" loading="lazy" alt="图 4：主力量化精度屋顶线折线图：Apple M5 Max (MLX-8bit) vs RTX Spark GB10B (NVFP4)" />
-          <span class="fig-zoom-hint">点击放大</span>
-        </div>
-        <figcaption>图 4：主力量化精度屋顶线：M5 Max (MLX-8bit) vs RTX Spark GB10B (NVFP4)（M≤8 带宽主导 M5 胜，M≥10 原生 FP4 矩阵核 Spark 胜）</figcaption>
-      </figure>
-
-      <figure>
-        <div class="fig-frame">
-          <img src="assets/fig5-roofline-gb10b.png" width="1860" height="840" loading="lazy" alt="图 5：RTX Spark GB10B Zero-CUDA 物理屋顶线与 C=1..64 并发扩展" />
-          <span class="fig-zoom-hint">点击放大</span>
-        </div>
-        <figcaption>图 5：RTX Spark GB10B (sm_121a) 单步带宽逼近度（89%–96%）与 C=1..64 吞吐扩展（C=64 突破 537.8 tok/s）</figcaption>
-      </figure>
-
-      <p><b>M5 Max 压榨现状</b>：<code>M=1..2</code> 单步已压至 533.96 GB/s 持续带宽极限的 <b>83.7%–85.7%</b>，<code>M≥10</code> 受 0-ULP SIMT 向量归约与解包约束回落至 39.5%，<code>M=4096</code> 冷预填受 30 层 GDN 串行递推卡在 MPP 算力屋顶的 <b>31.4%–34.6%</b>（有效 20.3–22.3 TFLOPS）。</p>
-      <p><b>RTX Spark 压榨现状</b>：Zero-CUDA Direct 在 <code>M=1..16</code> 全程将 250 GB/s 持续带宽压至 <b>90.3%–94.1%</b>（剩 1.0–2.2 ms 为 40 层串行尾气泡与 L2 争抢），<code>C=64</code> 达 <b>537.76 tok/s</b>，开放式单流受预测熵封顶已撞死物理墙。</p>
+      <p><b>M5 Max 压榨现状</b>：<code>M=1..2</code> 单步压至 534 GB/s 持续带宽的 <b>83.7%–85.7%</b>，<code>M≥10</code> 受 SIMT 解包与归约约束回落至 39.5%，<code>4K</code> 预填受 30 层 GDN 串行递推卡在 MPP 峰值的 <b>34.6%</b>（22.3 TFLOPS）。</p>
+      <p><b>RTX Spark 压榨现状</b>：Zero-CUDA Direct 在 <code>M=1..16</code> 全程压至 250 GB/s 持续带宽的 <b>90.3%–94.1%</b>，同参 ABBA 单流几何平均 210.54 tok/s、<code>C=64</code> 达 <b>537.76 tok/s</b>，长文预填同受 GDN 串行递推约束。</p>
 
       <div class="table-wrap">
         <table>
@@ -1143,7 +1117,7 @@
             <tr>
               <th>80 请求对齐项（T=0）</th>
               <th class="num">RTX Spark<br />Zero-CUDA</th>
-              <th class="num">RTX Spark<br />CUDA*</th>
+              <th class="num">RTX Spark<br />CUDA</th>
               <th class="num">M5 Max<br />Direct (Q8)</th>
               <th class="num">M5 Max<br />Metal (Q8)</th>
               <th>Zero-CUDA vs M5 Direct</th>
@@ -1337,7 +1311,6 @@
           </tbody>
         </table>
       </div>
-      <p class="note">*注：归档 CUDA（<code>8d73939</code>）跑在旧 <code>--spec 32</code> 参数下；同二进制同参数 ABBA（137 请求）中，Zero-CUDA Direct 单流几何平均 210.54 tok/s、C64 537.76 tok/s，全面领先 CUDA Graph 1.14×–1.46×、领先 Basalt 1.48×–3.36× 且 137/137 逐字节一致。</p>
 
       <h3 class="section" id="ch2-buy">最终采购建议</h3>
       <p>多机紧耦合 TP 务必选带 200GbE ConnectX-7 的 DGX Spark（Apple 另提供 Thunderbolt RDMA 与 MLX 分布式方案，小规模 Mac 集群可单独评估）。</p>
@@ -1409,17 +1382,17 @@
       <div class="figure-pair">
         <figure>
           <div class="fig-frame">
-            <img src="assets/fig2-rack-front.png" width="1865" height="1460" loading="lazy" alt="图 6：Spark16 v2 分体独立机塔（4 座计算塔 + 1 座交换机塔，顶高 334.4 mm）" />
+            <img src="assets/fig2-rack-front.png" width="1865" height="1460" loading="lazy" alt="图 4：Spark16 v2 分体独立机塔（4 座计算塔 + 1 座交换机塔，顶高 334.4 mm）" />
             <span class="fig-zoom-hint">点击放大</span>
           </div>
-          <figcaption>图 6：Spark16 v2 分体独立机塔（顶高 334.4 mm）</figcaption>
+          <figcaption>图 4：Spark16 v2 分体独立机塔（顶高 334.4 mm）</figcaption>
         </figure>
         <figure>
           <div class="fig-frame">
-            <img src="assets/fig3-rack-rear.png" width="2032" height="1453" loading="lazy" alt="图 7：背部 DAC 理线梳、ADP-240KB 烟囱电源坞与双路 1U C13 PDU" />
+            <img src="assets/fig3-rack-rear.png" width="2032" height="1453" loading="lazy" alt="图 5：背部 DAC 理线梳、ADP-240KB 烟囱电源坞与双路 1U C13 PDU" />
             <span class="fig-zoom-hint">点击放大</span>
           </div>
-          <figcaption>图 7：背部 DAC 理线梳、ADP-240KB 电源坞与双路 1U C13 PDU</figcaption>
+          <figcaption>图 5：背部 DAC 理线梳、ADP-240KB 电源坞与双路 1U C13 PDU</figcaption>
         </figure>
       </div>
 
@@ -1429,10 +1402,10 @@
 
       <figure>
         <div class="fig-frame">
-          <img src="assets/fig4-network-topology.png" width="2220" height="1386" loading="lazy" alt="图 8：16 节点 DGX Spark 双岛 200GbE 物理拓扑与五模型部署架构" />
+          <img src="assets/fig4-network-topology.png" width="2220" height="1386" loading="lazy" alt="图 6：16 节点 DGX Spark 双岛 200GbE 物理拓扑与五模型部署架构" />
           <span class="fig-zoom-hint">点击放大</span>
         </div>
-        <figcaption>图 8：16 节点 DGX Spark 双岛 200GbE 物理拓扑与五模型部署架构</figcaption>
+        <figcaption>图 6：16 节点 DGX Spark 双岛 200GbE 物理拓扑与五模型部署架构</figcaption>
       </figure>
 
       <div class="table-wrap">
@@ -1518,10 +1491,10 @@
 
       <figure>
         <div class="fig-frame">
-          <img src="assets/fig9-spark16-roofline.png" width="2220" height="1560" loading="lazy" alt="图 9：16 台 DGX Spark 物理 Roofline 理论上限与 spark16-fast Zero-CUDA 1M 实测" />
+          <img src="assets/fig9-spark16-roofline.png" width="2220" height="1560" loading="lazy" alt="图 7：16 台 DGX Spark 物理 Roofline 理论上限与 spark16-fast Zero-CUDA 1M 实测" />
           <span class="fig-zoom-hint">点击放大</span>
         </div>
-        <figcaption>图 9：16 台 DGX Spark (3.92 TB/s · 3.42 PFLOPS MXFP8/4) 4 面板物理 Roofline 与 1M 实测对比</figcaption>
+        <figcaption>图 7：16 台 DGX Spark (3.92 TB/s · 3.42 PFLOPS MXFP8/4) 4 面板物理 Roofline 与 1M 实测对比</figcaption>
       </figure>
 
       <div class="table-wrap">
@@ -1688,10 +1661,10 @@
 
       <figure>
         <div class="fig-frame">
-          <img src="assets/fig8-two-paradoxes.png" width="2220" height="780" loading="lazy" alt="图 10：本地算力演进背后的两重结构性张力" />
+          <img src="assets/fig8-two-paradoxes.png" width="2220" height="780" loading="lazy" alt="图 8：本地算力演进背后的两重结构性张力" />
           <span class="fig-zoom-hint">点击放大</span>
         </div>
-        <figcaption>图 10：本地算力演进背后的两重结构性张力</figcaption>
+        <figcaption>图 8：本地算力演进背后的两重结构性张力</figcaption>
       </figure>
 
       <div class="paradox-grid">
